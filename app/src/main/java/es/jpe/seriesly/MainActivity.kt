@@ -11,22 +11,30 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import es.jpe.seriesly.domain.model.AppearanceMode
 import es.jpe.seriesly.domain.model.ThemePaletteId
@@ -46,8 +54,7 @@ enum class NavTab(
 ) {
     MY_LIST("Mi lista", Icons.Default.Bookmark),
     DISCOVER("Descubrir", Icons.Default.Search),
-    RECOMMEND("Recomiéndame", Icons.Default.AutoAwesome),
-    SETTINGS("Ajustes", Icons.Default.Settings)
+    RECOMMEND("Recomiéndame", Icons.Default.AutoAwesome)
 }
 
 class MainActivity : ComponentActivity() {
@@ -75,12 +82,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SerieslyMainApp(viewModel: MainViewModel) {
     var selectedTabItem by remember { mutableIntStateOf(0) }
+    var showSettingsSheet by remember { mutableStateOf(false) }
     val detailItem by viewModel.detailItem.collectAsState()
 
     val tabs = NavTab.entries
+    val colorScheme = MaterialTheme.colorScheme
 
     AuroraBackground {
         Scaffold(
@@ -111,13 +121,25 @@ fun SerieslyMainApp(viewModel: MainViewModel) {
                             viewModel = viewModel,
                             onItemClick = { item -> viewModel.detailItem.value = item }
                         )
-                        NavTab.SETTINGS -> SettingsScreen(
-                            viewModel = viewModel
-                        )
                     }
                 }
 
-                // Material 3 Expressive Toolbar flotante en la parte inferior con botón + integrado a la izquierda en "Mi lista"
+                // Botón de Ajustes en la esquina superior derecha del encabezado de la app
+                IconButton(
+                    onClick = { showSettingsSheet = true },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = 12.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Settings,
+                        contentDescription = "Ajustes",
+                        tint = colorScheme.onSurface,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                // Material 3 Expressive Toolbar flotante en la parte inferior con botón + flotante independiente
                 ExpressiveToolbar(
                     tabs = tabs,
                     selectedTabIndex = selectedTabItem,
@@ -127,6 +149,19 @@ fun SerieslyMainApp(viewModel: MainViewModel) {
                     } else null,
                     modifier = Modifier.align(Alignment.BottomCenter)
                 )
+            }
+
+            // Hoja modal de Ajustes
+            if (showSettingsSheet) {
+                ModalBottomSheet(
+                    onDismissRequest = { showSettingsSheet = false },
+                    containerColor = colorScheme.surface
+                ) {
+                    SettingsScreen(
+                        viewModel = viewModel,
+                        onDismiss = { showSettingsSheet = false }
+                    )
+                }
             }
 
             // Ficha de detalle modal

@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import es.jpe.seriesly.ui.theme.SerieslyThemeDefaults
 
 @Composable
 fun BlurredPosterCard(
@@ -28,6 +29,7 @@ fun BlurredPosterCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val isDark = SerieslyThemeDefaults.isDark
     val surfaceLow = colorScheme.surfaceContainerLow
 
     Box(
@@ -40,10 +42,10 @@ fun BlurredPosterCard(
                 shape = shape
             )
     ) {
-        // Fondo difuminado basado en la carátula ajustado con matchParentSize para la altura exacta del contenido
+        // Fondo difuminado basado en la carátula
         if (!posterUrl.isNullOrBlank()) {
             val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                Modifier.blur(26.dp)
+                Modifier.blur(28.dp)
             } else {
                 Modifier
             }
@@ -75,22 +77,41 @@ fun BlurredPosterCard(
             )
         }
 
-        // Velo de oscurecimiento + tinte para garantizar legibilidad impecable (WCAG AA)
+        // Velo ajustado según el modo (Claro vs Oscuro) para legibilidad y contraste WCAG AAA
+        val veilBrush = if (isDark) {
+            Brush.verticalGradient(
+                colors = listOf(
+                    Color.Black.copy(alpha = (0.55f * veilAlpha).coerceIn(0.2f, 0.9f)),
+                    Color.Black.copy(alpha = (0.72f * veilAlpha).coerceIn(0.4f, 0.95f)),
+                    surfaceLow.copy(alpha = veilAlpha.coerceIn(0.7f, 1.0f))
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                colors = listOf(
+                    surfaceLow.copy(alpha = (0.88f * veilAlpha).coerceIn(0.6f, 0.98f)),
+                    surfaceLow.copy(alpha = (0.94f * veilAlpha).coerceIn(0.7f, 0.99f)),
+                    surfaceLow.copy(alpha = veilAlpha.coerceIn(0.8f, 1.0f))
+                )
+            )
+        }
+
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.Black.copy(alpha = 0.52f),
-                            Color.Black.copy(alpha = 0.68f),
-                            surfaceLow.copy(alpha = (veilAlpha * 0.92f).coerceIn(0.7f, 1.0f))
-                        )
-                    )
+                .background(brush = veilBrush)
+        ) {
+            // Capa limpia de contraste en modo claro
+            if (!isDark) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(colorScheme.surfaceContainerLowest.copy(alpha = 0.65f))
                 )
-        )
+            }
+        }
 
-        // Contenido frontal que define la altura exacta de la tarjeta (incluye StatusButtonGroup)
+        // Contenido frontal
         content()
     }
 }

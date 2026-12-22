@@ -20,17 +20,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -86,6 +82,8 @@ fun MediaDetailSheet(
 
     val colorScheme = MaterialTheme.colorScheme
     val extended = SerieslyThemeDefaults.extendedColors
+    val isSaved = (item.id != 0L)
+    val activeStatus = if (isSaved) item.status else null
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -174,7 +172,7 @@ fun MediaDetailSheet(
                     }
                 }
 
-                // Acciones de cabecera (Editar y Eliminar)
+                // Acciones de cabecera (Editar y Eliminar si ya pertenece a la lista)
                 Row(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -187,12 +185,14 @@ fun MediaDetailSheet(
                             tint = colorScheme.onSurface
                         )
                     }
-                    IconButton(onClick = { showDeleteConfirm = true }) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "Eliminar de mi lista",
-                            tint = colorScheme.error
-                        )
+                    if (isSaved) {
+                        IconButton(onClick = { showDeleteConfirm = true }) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Eliminar de mi lista",
+                                tint = colorScheme.error
+                            )
+                        }
                     }
                 }
             }
@@ -203,11 +203,22 @@ fun MediaDetailSheet(
                     .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                // Grupos de botones conectados Pendiente / Viendo / Vista
+                // Grupos de botones conectados Pendiente / Viendo / Vista (Desmarcado si id == 0L)
                 StatusButtonGroup(
-                    currentStatus = item.status,
+                    currentStatus = activeStatus,
                     onStatusSelected = { newStatus -> onStatusChange(newStatus) }
                 )
+
+                if (!isSaved) {
+                    Button(
+                        onClick = { onStatusChange(WatchStatus.PENDIENTE) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(imageVector = Icons.Default.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Añadir a mi lista (como Pendiente)")
+                    }
+                }
 
                 // Sinopsis en español
                 if (item.synopsis.isNotBlank()) {
@@ -419,17 +430,17 @@ fun MediaDetailSheet(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Acción de eliminación destructiva con confirmación
-                OutlinedButton(
-                    onClick = { showDeleteConfirm = true },
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.error),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(imageVector = Icons.Default.Delete, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Eliminar de mi lista")
+                if (isSaved) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { showDeleteConfirm = true },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = colorScheme.error),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(imageVector = Icons.Default.Delete, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text("Eliminar de mi lista")
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))

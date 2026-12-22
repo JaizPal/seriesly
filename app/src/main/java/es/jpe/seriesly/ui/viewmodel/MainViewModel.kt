@@ -15,8 +15,10 @@ import es.jpe.seriesly.domain.model.SideNote
 import es.jpe.seriesly.domain.model.SortOption
 import es.jpe.seriesly.domain.model.ThemePaletteId
 import es.jpe.seriesly.domain.model.WatchStatus
+import es.jpe.seriesly.domain.recommendation.ParsedConstraints
 import es.jpe.seriesly.domain.recommendation.RecommendationEngine
-import es.jpe.seriesly.domain.recommendation.RecommendationResult
+import es.jpe.seriesly.domain.recommendation.RecommendationItem
+import es.jpe.seriesly.domain.recommendation.RecommendationOutcome
 import es.jpe.seriesly.util.normalizeText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -69,8 +71,8 @@ class MainViewModel(
 
     // Estado para "Recomiéndame"
     val recommendPrompt = MutableStateFlow("")
-    private val _recommendResult = MutableStateFlow<RecommendationResult?>(null)
-    val recommendResult: StateFlow<RecommendationResult?> = _recommendResult.asStateFlow()
+    private val _recommendResult = MutableStateFlow<RecommendationOutcome?>(null)
+    val recommendResult: StateFlow<RecommendationOutcome?> = _recommendResult.asStateFlow()
 
     private val _recommendIsLoading = MutableStateFlow(false)
     val recommendIsLoading: StateFlow<Boolean> = _recommendIsLoading.asStateFlow()
@@ -226,26 +228,39 @@ class MainViewModel(
 
         viewModelScope.launch {
             _recommendIsLoading.value = true
-            val result = RecommendationEngine.evaluate(prompt, mediaItems.value)
+            val initialOutcome = RecommendationEngine.runRecommendation(prompt, mediaItems.value)
 
-            if (result.recommendations.isEmpty() && result.fallbackOnlineQuery != null) {
+            val updatedMatches = initialOutcome.matches.map { recItem ->
+                var item = recItem.mediaItem
+                if (item.posterUrl.isNullOrBlank()) {
+                    val resolved = repository.searchOnline(item.title).firstOrNull { !it.posterUrl.isNullOrBlank() }?.posterUrl
+                    if (!resolved.isNullOrBlank()) {
+                        item = item.copy(posterUrl = resolved)
+                    }
+                }
+                recItem.copy(mediaItem = item)
+            }
+
+            val outcome = initialOutcome.copy(matches = updatedMatches)
+
+            if (outcome.matches.isEmpty() && outcome.fallbackOnlineQuery != null) {
                 // Búsqueda online de apoyo si no hay candidatos locales
                 val onlineResults = repository.searchOnline(prompt)
                 val fallbackItems = onlineResults.take(4).map { res ->
-                    RecommendationEngine.evaluate(res.title, mediaItems.value).recommendations.firstOrNull()
-                        ?: es.jpe.seriesly.domain.recommendation.RecommendationItem(
-                            mediaItem = res.toMediaItem(WatchStatus.PENDIENTE),
-                            explanation = "Búsqueda online de apoyo: encaja como sugerencia general.",
-                            isFromUserList = false
-                        )
+                    RecommendationItem(
+                        mediaItem = res.toMediaItem(WatchStatus.PENDIENTE),
+                        reason = "Búsqueda online de apoyo: plataformas en España: Sin datos.",
+                        isFromUserList = false,
+                        relevanceScore = 5.0
+                    )
                 }
 
-                _recommendResult.value = result.copy(
-                    recommendations = fallbackItems,
-                    unfulfillableNote = result.unfulfillableNote + " (Hemos añadido sugerencias online de apoyo; ten en cuenta que plataformas y filtros avanzados no pueden verificarse online)."
+                _recommendResult.value = outcome.copy(
+                    matches = fallbackItems,
+                    failureSummary = (outcome.failureSummary ?: "No hay coincidencias locales.") + " (Hemos añadido sugerencias online de apoyo; plataformas en España: Sin datos)."
                 )
             } else {
-                _recommendResult.value = result
+                _recommendResult.value = outcome
             }
 
             _recommendIsLoading.value = false

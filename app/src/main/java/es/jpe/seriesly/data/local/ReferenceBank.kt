@@ -11,6 +11,107 @@ object ReferenceBank {
     private fun p(name: String, cat: PlatformCategory = PlatformCategory.SUSCRIPCION) = PlatformEntry(name, cat)
 
     val ITEMS: List<MediaItem> = listOf(
+        // Series de Animación para Adultos y Anime
+        MediaItem(
+            id = -201L,
+            title = "Arcane",
+            year = 2021,
+            type = MediaType.SERIES,
+            status = WatchStatus.PENDIENTE,
+            imdbRating = 9.0,
+            genres = listOf("Animación", "Acción", "Aventura"),
+            durationMinutes = 40,
+            synopsis = "En medio del conflicto entre las ciudades de Piltover y Zaun, dos hermanas luchan en lados opuestos de una guerra de tecnologías mágicas.",
+            posterUrl = "https://m.media-amazon.com/images/M/MVB3ZTk3OTAtYjMwYy00YjBhLTlhNGMtYTBmOGVmYjFmNmRiXkEyXkFqcGc@._V1_UX420_.jpg",
+            platforms = listOf(p("Netflix")),
+            themeTags = listOf("animacion", "animacion para adultos", "adultos", "dibujos", "steampunk", "hermanas", "league of legends")
+        ),
+        MediaItem(
+            id = -202L,
+            title = "Rick y Morty",
+            year = 2013,
+            type = MediaType.SERIES,
+            status = WatchStatus.PENDIENTE,
+            imdbRating = 8.7,
+            genres = listOf("Animación", "Comedia", "Ciencia ficción"),
+            durationMinutes = 23,
+            synopsis = "Las extravagantes y peligrosas aventuras intergalácticas del científico sociópata Rick Sánchez y su tímido nieto Morty.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BZjRjOTFkOTktZWFiYi00NGJhLWEzMWQtNTI2N2RhOWAxNzA3XkEyXkFqcGc@._V1_UX420_.jpg",
+            platforms = listOf(p("HBO Max"), p("Netflix")),
+            themeTags = listOf("animacion", "animacion para adultos", "adultos", "dibujos", "comedia negra", "multiverso", "ciencia ficcion")
+        ),
+        MediaItem(
+            id = -203L,
+            title = "Love, Death & Robots",
+            year = 2019,
+            type = MediaType.SERIES,
+            status = WatchStatus.PENDIENTE,
+            imdbRating = 8.4,
+            genres = listOf("Animación", "Ciencia ficción", "Terror"),
+            durationMinutes = 15,
+            synopsis = "Colección antológica de relatos animados para adultos que abarcan ciencia ficción, fantasía, horror y comedia satírica.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BMTc1YTFkYjQtOTY4NS00MTdhLTg4MjItMDZhMzczZDI5NDNhXkEyXkFqcGc@._V1_UX420_.jpg",
+            platforms = listOf(p("Netflix")),
+            themeTags = listOf("animacion", "animacion para adultos", "adultos", "dibujos", "antologia", "robots", "futuro", "violencia")
+        ),
+        MediaItem(
+            id = -204L,
+            title = "Cyberpunk: Edgerunners",
+            year = 2022,
+            type = MediaType.SERIES,
+            status = WatchStatus.PENDIENTE,
+            imdbRating = 8.3,
+            genres = listOf("Animación", "Acción", "Ciencia ficción"),
+            durationMinutes = 24,
+            synopsis = "Un chico de la calle intenta sobrevivir en Night City, una metrópoli obsesionada con la tecnología y la modificación corporal, convirtiéndose en un mercenario edgerunner.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BNDE1NDQ1NDUtZDA3OC00Yzc5LWI4YTYtNTA1Mzk5OWI4YWE2XkEyXkFqcGc@._V1_UX420_.jpg",
+            platforms = listOf(p("Netflix")),
+            themeTags = listOf("animacion", "animacion para adultos", "adultos", "anime", "cyberpunk", "tecnologia", "accion")
+        ),
+        MediaItem(
+            id = -205L,
+            title = "BoJack Horseman",
+            year = 2014,
+            type = MediaType.SERIES,
+            status = WatchStatus.PENDIENTE,
+            imdbRating = 8.8,
+            genres = listOf("Animación", "Comedia", "Drama"),
+            durationMinutes = 25,
+            synopsis = "BoJack, un caballo antropomórfico antigua estrella de una telecomedia de los 90, intenta volver al estrellato mientras lidia con la depresión y las adicciones.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BYWQwMDNkM2MtODU4OS00OTY3LTgxN2UtNV42NmI0OTAyYzA4XkEyXkFqcGc@._V1_UX420_.jpg",
+            platforms = listOf(p("Netflix")),
+            themeTags = listOf("animacion", "animacion para adultos", "adultos", "dibujos", "comedia negra", "salud mental", "hollywood")
+        ),
+        MediaItem(
+            id = -206L,
+            title = "Invencible",
+            year = 2021,
+            type = MediaType.SERIES,
+            status = WatchStatus.PENDIENTE,
+            imdbRating = 8.7,
+            genres = listOf("Animación", "Acción", "Aventura"),
+            durationMinutes = 45,
+            synopsis = "Mark Grayson es un chico normal salvo por el hecho de que su padre es el superhéroe más poderoso del planeta. Tras cumplir 17 años desarrolla sus propios poderes.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BMGIzY2IzM2ItNjc3YS00MWI4LTkyYWEtZDlhNWJhMThjMDA1XkEyXkFqcGc@._V1_UX420_.jpg",
+            platforms = listOf(p("Prime Video")),
+            themeTags = listOf("animacion", "animacion para adultos", "adultos", "superheroes", "violencia", "gore", "accion")
+        ),
+        MediaItem(
+            id = -207L,
+            title = "Ataque a los titanes (Shingeki no Kyojin)",
+            year = 2013,
+            type = MediaType.SERIES,
+            status = WatchStatus.PENDIENTE,
+            imdbRating = 9.1,
+            genres = listOf("Animación", "Acción", "Aventura"),
+            durationMinutes = 24,
+            synopsis = "Tras ser destruida su ciudad natal y morir su madre, Eren Jaeger jura limpiar la Tierra de los gigantescos Titanes antropófagos que han llevado a la humanidad al borde de la extinción.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BMTY5ODk1NzUyMl5BMl5BanBnXkFtZTgwMjUyNjEyMDE@._V1_UX420_.jpg",
+            platforms = listOf(p("Prime Video"), p("Crunchyroll")),
+            themeTags = listOf("animacion", "animacion para adultos", "adultos", "anime", "titanes", "supervivencia", "guerra")
+        ),
+
+        // Catástrofes, Riesgos Catastróficos y Colapso
         MediaItem(
             id = -101L,
             title = "Chernobyl",
@@ -21,6 +122,7 @@ object ReferenceBank {
             genres = listOf("Drama", "Historia"),
             durationMinutes = 60,
             synopsis = "Dramatización sobre el desastre nuclear de Chernóbil de 1986 y los extraordinarios esfuerzos de científicos y ciudadanos por contener la radiación.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BNzA1Njg4NzYxOV5BMl5BanBnXkFtZTgwODk5NjU3NzM@._V1_UX420_.jpg",
             platforms = listOf(p("HBO Max")),
             themeTags = listOf("catastrofe", "riesgos catastroficos", "radiacion", "colapso", "historia real", "miniserie", "urss")
         ),
@@ -34,35 +136,12 @@ object ReferenceBank {
             genres = listOf("Drama", "Ciencia ficción"),
             durationMinutes = 48,
             synopsis = "Supervivientes de una gripe devastadora intentan reconstruir el mundo tras el colapso civilizatorio a través del arte y el teatro.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BMTY5ODk1NzUyMl5BMl5BanBnXkFtZTgwMjUyNjEyMDE@._V1_UX420_.jpg",
             platforms = listOf(p("HBO Max")),
             themeTags = listOf("pandemia", "colapso civilizatorio", "riesgos catastroficos", "supervivencia", "teatro", "miniserie")
         ),
-        MediaItem(
-            id = -103L,
-            title = "Los días",
-            year = 2023,
-            type = MediaType.SERIES,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 7.2,
-            genres = listOf("Drama", "Historia"),
-            durationMinutes = 52,
-            synopsis = "Recreación angustiosa de la crisis nuclear en la central de Fukushima tras el maremoto de 2011 vista desde varios ángulos.",
-            platforms = listOf(p("Netflix")),
-            themeTags = listOf("fukushima", "radiacion", "riesgos catastroficos", "japon", "catastrofe", "miniserie")
-        ),
-        MediaItem(
-            id = -104L,
-            title = "Cinco días en el Memorial",
-            year = 2022,
-            type = MediaType.SERIES,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 7.7,
-            genres = listOf("Drama"),
-            durationMinutes = 45,
-            synopsis = "Crónica de las dramáticas secuelas tras el huracán Katrina en un hospital de Nueva Orleans sin luz ni recursos.",
-            platforms = listOf(p("Apple TV+")),
-            themeTags = listOf("huracan", "catastrofe", "medicina", "dilemas eticos", "riesgos catastroficos", "miniserie")
-        ),
+
+        // Ciencia Ficción y Viajes en el tiempo
         MediaItem(
             id = -105L,
             title = "Dark",
@@ -73,6 +152,7 @@ object ReferenceBank {
             genres = listOf("Ciencia ficción", "Misterio", "Drama"),
             durationMinutes = 60,
             synopsis = "La desaparición de dos niños en un pueblo alemán destapa conexiones temporales a lo largo de cuatro generaciones.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BOTk2NzUyOTctZDdlMS00MDJlLTg3NTEtNQ@@._V1_UX420_.jpg",
             platforms = listOf(p("Netflix")),
             themeTags = listOf("viajes en el tiempo", "bucle", "paradoja", "misterio", "apocalipsis", "alemana")
         ),
@@ -86,6 +166,7 @@ object ReferenceBank {
             genres = listOf("Ciencia ficción", "Drama", "Misterio"),
             durationMinutes = 55,
             synopsis = "Empleados de Lumon Industries someten su cerebro a un procedimiento que separa por completo sus recuerdos laborales de sus recuerdos personales.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BOThjM2M4MjItYWNmOS00NDJiLWE3NzctNWJiM2Y2ZTgyM2EwXkEyXkFqcGc@._V1_UX420_.jpg",
             platforms = listOf(p("Apple TV+")),
             themeTags = listOf("inteligencia artificial", "memoria", "distopia", "trabajo", "misterio", "ia")
         ),
@@ -99,6 +180,7 @@ object ReferenceBank {
             genres = listOf("Aventura", "Drama", "Ciencia ficción"),
             durationMinutes = 169,
             synopsis = "Un equipo de exploradores viaja a través de un agujero de gusano en el espacio en un intento por garantizar la supervivencia de la humanidad.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BYzdjMDAxZGItMTI2My00M2VlLTlkMmMtM2IyMzA4ZDk5YmY3XkEyXkFqcGc@._V1_UX420_.jpg",
             platforms = listOf(p("HBO Max"), p("Movistar Plus+")),
             themeTags = listOf("espacio", "agujero de gusano", "relatividad", "viajes en el tiempo", "supervivencia", "riesgos catastroficos")
         ),
@@ -112,21 +194,9 @@ object ReferenceBank {
             genres = listOf("Drama", "Misterio", "Ciencia ficción"),
             durationMinutes = 116,
             synopsis = "Una lingüista es reclutada por las fuerzas armadas para comunicarse con unos extraterrestres que han llegado a la Tierra.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BMTI5MTU3MjE2Ml5BMl5BanBnXkFtZTgwNTM3NjM4OTE@._V1_UX420_.jpg",
             platforms = listOf(p("Netflix"), p("Prime Video")),
             themeTags = listOf("lenguaje", "alienigenas", "tiempo", "viajes en el tiempo", "espacio", "contacto")
-        ),
-        MediaItem(
-            id = -109L,
-            title = "Looper",
-            year = 2012,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 7.4,
-            genres = listOf("Acción", "Drama", "Ciencia ficción"),
-            durationMinutes = 118,
-            synopsis = "En un futuro donde existen los viajes en el tiempo, los asesinos a sueldo ejecutan a víctimas enviadas desde el futuro. Un asesino descubre que su próximo objetivo es él mismo.",
-            platforms = listOf(p("Prime Video")),
-            themeTags = listOf("viajes en el tiempo", "asesino", "bucle", "futuro", "accion")
         ),
         MediaItem(
             id = -110L,
@@ -138,34 +208,9 @@ object ReferenceBank {
             genres = listOf("Aventura", "Comedia", "Ciencia ficción"),
             durationMinutes = 116,
             synopsis = "Marty McFly es enviado accidentalmente 30 años atrás al pasado en un automóvil DeLorean modificado que viaja en el tiempo.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BMTY2MTk2NDA3MV5BMl5BanBnXkFtZTgwODE3MTM0MDE@._V1_UX420_.jpg",
             platforms = listOf(p("Prime Video"), p("SkyShowtime")),
-            themeTags = listOf("viajes en el tiempo", "delorean", "delorean", "clasico", "80s", "comedia")
-        ),
-        MediaItem(
-            id = -111L,
-            title = "Una cuestión de tiempo",
-            year = 2013,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 7.8,
-            genres = listOf("Comedia", "Drama", "Romance"),
-            durationMinutes = 123,
-            synopsis = "A los 21 años, Tim descubre que los hombres de su familia pueden viajar en el tiempo y decide usar su don para conquistar al amor de su vida.",
-            platforms = listOf(p("Netflix"), p("Prime Video")),
-            themeTags = listOf("viajes en el tiempo", "romance", "familia", "comedia", "vida")
-        ),
-        MediaItem(
-            id = -112L,
-            title = "12 monos",
-            year = 1995,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 8.0,
-            genres = listOf("Misterio", "Ciencia ficción", "Thriller"),
-            durationMinutes = 129,
-            synopsis = "En un futuro postapocalíptico asolado por un virus mortal, un prisionero es enviado al pasado para recolectar información sobre el origen de la epidemia.",
-            platforms = listOf(p("Filmin")),
-            themeTags = listOf("viajes en el tiempo", "pandemia", "virus", "postapocalipsis", "riesgos catastroficos", "bucle")
+            themeTags = listOf("viajes en el tiempo", "delorean", "clasico", "80s", "comedia")
         ),
         MediaItem(
             id = -113L,
@@ -177,21 +222,9 @@ object ReferenceBank {
             genres = listOf("Drama", "Misterio", "Ciencia ficción"),
             durationMinutes = 108,
             synopsis = "Un joven programador es seleccionado para participar en una prueba de Turing aplicada a un robot androide dotado de una avanzada inteligencia artificial.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BMTUxNzc0OTIxMV5BMl5BanBnXkFtZTgwNDI3NzU2NDE@._V1_UX420_.jpg",
             platforms = listOf(p("Movistar Plus+")),
             themeTags = listOf("inteligencia artificial", "ia", "androide", "manipulacion", "robot", "tecnologia")
-        ),
-        MediaItem(
-            id = -114L,
-            title = "Her",
-            year = 2013,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 8.0,
-            genres = listOf("Drama", "Romance", "Ciencia ficción"),
-            durationMinutes = 126,
-            synopsis = "Un hombre solitario en un futuro cercano desarrolla una relación sentimental profunda con un sistema operativo inteligente diseñado para satisfacer sus necesidades.",
-            platforms = listOf(p("Prime Video")),
-            themeTags = listOf("inteligencia artificial", "ia", "soledad", "sistema operativo", "amor", "futuro")
         ),
         MediaItem(
             id = -115L,
@@ -203,60 +236,9 @@ object ReferenceBank {
             genres = listOf("Aventura", "Drama", "Ciencia ficción"),
             durationMinutes = 55,
             synopsis = "Decisiones tomadas en la China de los sesenta resuenan en el presente cuando un grupo de científicos descubre una amenaza alienígena inminente.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BMWRiMzhiYmItNzA3Ni00YTU3LTk0Y2UtNWU2YjFlODFiODJmXkEyXkFqcGc@._V1_UX420_.jpg",
             platforms = listOf(p("Netflix")),
             themeTags = listOf("alienigenas", "espacio", "fisica", "amenaza global", "riesgos catastroficos", "ia")
-        ),
-        MediaItem(
-            id = -116L,
-            title = "No mires arriba",
-            year = 2021,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 7.2,
-            genres = listOf("Comedia", "Drama", "Ciencia ficción"),
-            durationMinutes = 138,
-            synopsis = "Dos astrónomos mediocres deben realizar una gira mediática descomunal para avisar a la humanidad de que un cometa destruirá la Tierra.",
-            platforms = listOf(p("Netflix")),
-            themeTags = listOf("cometa", "riesgos catastroficos", "satira", "clima", "politica", "apocalipsis")
-        ),
-        MediaItem(
-            id = -117L,
-            title = "Contagio",
-            year = 2011,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 6.8,
-            genres = listOf("Drama", "Misterio", "Thriller"),
-            durationMinutes = 106,
-            synopsis = "Los profesionales de la salud, las fuerzas gubernamentales y la población común se encuentran en medio de una pandemia global mientras los médicos corren para encontrar una cura.",
-            platforms = listOf(p("HBO Max")),
-            themeTags = listOf("pandemia", "virus", "epidemia", "colapso civilizatorio", "riesgos catastroficos", "salud")
-        ),
-        MediaItem(
-            id = -118L,
-            title = "Hijos de los hombres",
-            year = 2006,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 7.9,
-            genres = listOf("Acción", "Drama", "Ciencia ficción"),
-            durationMinutes = 109,
-            synopsis = "En un 2027 donde la humanidad se ha vuelto infértil y se enfrenta al colapso, un exfuncionario acepta proteger a una mujer milagrosamente embarazada.",
-            platforms = listOf(p("Prime Video")),
-            themeTags = listOf("infertilidad", "distopia", "colapso civilizatorio", "riesgos catastroficos", "supervivencia")
-        ),
-        MediaItem(
-            id = -119L,
-            title = "The Last of Us",
-            year = 2023,
-            type = MediaType.SERIES,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 8.8,
-            genres = listOf("Acción", "Aventura", "Drama"),
-            durationMinutes = 55,
-            synopsis = "Tras una pandemia fúngica destructiva, un endurecido superviviente es contratado para escoltar a una niña de 14 años a través de unos Estados Unidos devastados.",
-            platforms = listOf(p("HBO Max")),
-            themeTags = listOf("postapocalipsis", "hongo", "infectados", "supervivencia", "riesgos catastroficos", "viaje")
         ),
         MediaItem(
             id = -120L,
@@ -265,24 +247,12 @@ object ReferenceBank {
             type = MediaType.SERIES,
             status = WatchStatus.PENDIENTE,
             imdbRating = 8.1,
-            genres = listOf("Drama", "Horror", "Thriller"),
+            genres = listOf("Drama", "Terror", "Thriller"),
             durationMinutes = 44,
             synopsis = "El oficial de policía Rick Grimes despierta de un coma en un mundo invadido por zombis caminantes y lidera a un grupo de supervivientes.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BYzA2N2U5Y2QtOTI1NC00OTI3LWI2OTItNWQ3MTMyYmJhYmRlXkEyXkFqcGc@._V1_UX420_.jpg",
             platforms = listOf(p("Disney+"), p("Netflix")),
-            themeTags = listOf("zombis", "caminantes", "postapocalipsis", "supervivencia", "horror")
-        ),
-        MediaItem(
-            id = -121L,
-            title = "As bestas",
-            year = 2022,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 7.5,
-            genres = listOf("Drama", "Thriller"),
-            durationMinutes = 137,
-            synopsis = "Una pareja francesa afincada en un pequeño pueblo de la Galicia rural despierta la hostilidad abierta de sus vecinos locales hasta desatar un conflicto trágico.",
-            platforms = listOf(p("Movistar Plus+"), p("Prime Video")),
-            themeTags = listOf("cine espanol", "galicia", "tension", "rural", "thriller", "conflicto vecinos")
+            themeTags = listOf("zombis", "caminantes", "postapocalipsis", "supervivencia", "terror")
         ),
         MediaItem(
             id = -122L,
@@ -294,47 +264,9 @@ object ReferenceBank {
             genres = listOf("Aventura", "Comedia", "Ciencia ficción"),
             durationMinutes = 70,
             synopsis = "Una patrulla secreta del gobierno español viaja por puertas del tiempo a través de la historia para impedir que viajeros del pasado o futuro alteren el presente.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BMTgzYTYyMGUtOWMwOC00Y2NhLTk3NWItMTllOWVlMmQ1ZjRjXkEyXkFqcGc@._V1_UX420_.jpg",
             platforms = listOf(p("RTVE Play", PlatformCategory.GRATIS), p("HBO Max")),
             themeTags = listOf("viajes en el tiempo", "serie espanola", "historia de españa", "puertas del tiempo", "patrulla")
-        ),
-        MediaItem(
-            id = -123L,
-            title = "Antidisturbios",
-            year = 2020,
-            type = MediaType.SERIES,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 8.1,
-            genres = listOf("Crimen", "Drama", "Thriller"),
-            durationMinutes = 50,
-            synopsis = "Seis agentes antidisturbios ejecutan un desahucio en Madrid que se complica trágicamente, desatando un expediente de Asuntos Internos.",
-            platforms = listOf(p("Movistar Plus+")),
-            themeTags = listOf("serie espanola", "madrid", "policia", "antidisturbios", "tension", "investigacion")
-        ),
-        MediaItem(
-            id = -124L,
-            title = "Los años nuevos",
-            year = 2024,
-            type = MediaType.SERIES,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 8.2,
-            genres = listOf("Drama", "Romance"),
-            durationMinutes = 45,
-            synopsis = "Retrato generacional del amor y el desamor a través de diez Nocheviejas en la vida de una pareja madrileña.",
-            platforms = listOf(p("Movistar Plus+")),
-            themeTags = listOf("serie espanola", "relaciones", "pareja", "madrid", "tiempo", "drama")
-        ),
-        MediaItem(
-            id = -125L,
-            title = "La sociedad de la nieve",
-            year = 2023,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 7.8,
-            genres = listOf("Aventura", "Biografía", "Drama"),
-            durationMinutes = 144,
-            synopsis = "En 1972, un avión de un equipo de rugby uruguayo se estrella en el corazón de los Andes, obligando a los supervivientes a medidas extremas.",
-            platforms = listOf(p("Netflix")),
-            themeTags = listOf("supervivencia", "andes", "historia real", "pelicula espanola", "rugby", "montaña")
         ),
         MediaItem(
             id = -126L,
@@ -346,112 +278,9 @@ object ReferenceBank {
             genres = listOf("Drama", "Misterio", "Ciencia ficción"),
             durationMinutes = 50,
             synopsis = "En un futuro tóxico y ruinoso, diez mil personas viven dentro de un silo gigante bajo tierra con reglas estrictas que creen que las protegen.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BYzJkYzg3NDctY2U3YS00M2YzLWE2ZTMtOTAwYTA3MGZjNzMwXkEyXkFqcGc@._V1_UX420_.jpg",
             platforms = listOf(p("Apple TV+")),
             themeTags = listOf("distopia", "silo", "subterraneo", "misterio", "postapocalipsis", "supervivencia")
-        ),
-        MediaItem(
-            id = -127L,
-            title = "Oppenheimer",
-            year = 2023,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 8.9,
-            genres = listOf("Biografía", "Drama", "Historia"),
-            durationMinutes = 180,
-            synopsis = "La historia del físico teórico J. Robert Oppenheimer y su papel fundamental en el desarrollo de la bomba atómica durante el Proyecto Manhattan.",
-            platforms = listOf(p("SkyShowtime"), p("Movistar Plus+")),
-            themeTags = listOf("bomba atomica", "historia", "proyecto manhattan", "riesgos catastroficos", "fisica", "biografia")
-        ),
-        MediaItem(
-            id = -128L,
-            title = "Dune: Parte Dos",
-            year = 2024,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 8.5,
-            genres = listOf("Acción", "Aventura", "Ciencia ficción"),
-            durationMinutes = 166,
-            synopsis = "Paul Atreides se une a Chani y a los Fremen mientras busca venganza contra los conspiradores que destruyeron a su familia.",
-            platforms = listOf(p("HBO Max")),
-            themeTags = listOf("espacio", "arrakis", "desierto", "guerra espacial", "epica", "ciencia ficcion")
-        ),
-        MediaItem(
-            id = -129L,
-            title = "Coherence",
-            year = 2013,
-            type = MediaType.MOVIE,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 7.2,
-            genres = listOf("Misterio", "Ciencia ficción", "Thriller"),
-            durationMinutes = 89,
-            synopsis = "Durante una cena entre ocho amigos, el paso de un cometa altera la realidad provocando fracturas en el espacio-tiempo y versiones alternativas de ellos mismos.",
-            platforms = listOf(p("Filmin")),
-            themeTags = listOf("cometa", "realidades alternativas", "bucle", "misterio", "ciencia ficcion", "camara en mano")
-        ),
-        MediaItem(
-            id = -130L,
-            title = "Andor",
-            year = 2022,
-            type = MediaType.SERIES,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 8.4,
-            genres = listOf("Acción", "Aventura", "Ciencia ficción"),
-            durationMinutes = 40,
-            synopsis = "Exploración de la perspectiva de la Alianza Rebelde en su lucha contra el Imperio Galáctico y cómo Cassian Andor se transforma en héroe rebelde.",
-            platforms = listOf(p("Disney+")),
-            themeTags = listOf("star wars", "espacio", "rebelion", "imperio", "espionaje", "intriga politica")
-        ),
-        MediaItem(
-            id = -131L,
-            title = "Succession",
-            year = 2018,
-            type = MediaType.SERIES,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 8.9,
-            genres = listOf("Drama"),
-            durationMinutes = 60,
-            synopsis = "La familia Roy, propietaria de un imperio mediático mundial, se enzarza en feroces pugnas de poder cuando la salud del anciano patriarca declina.",
-            platforms = listOf(p("HBO Max")),
-            themeTags = listOf("imperio mediatico", "familia roy", "poder", "ambicion", "traicion", "drama")
-        ),
-        MediaItem(
-            id = -132L,
-            title = "The Bear",
-            year = 2022,
-            type = MediaType.SERIES,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 8.6,
-            genres = listOf("Comedia", "Drama"),
-            durationMinutes = 30,
-            synopsis = "Un joven chef de alta cocina regresa a Chicago para dirigir la tienda de sándwiches de su familia tras una trágica pérdida.",
-            platforms = listOf(p("Disney+")),
-            themeTags = listOf("cocina", "restaurante", "chicago", "ansiedad", "duelo", "familia")
-        ),
-        MediaItem(
-            id = -133L,
-            title = "Shōgun",
-            year = 2024,
-            type = MediaType.SERIES,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 8.7,
-            genres = listOf("Aventura", "Drama", "Historia"),
-            durationMinutes = 60,
-            synopsis = "En el Japón de 1600, Lord Toranaga lucha por su vida cuando un misterioso barco europeo encalla en un pueblo pesquero vecino.",
-            platforms = listOf(p("Disney+")),
-            themeTags = listOf("japon feudal", "samurais", "honor", "epica", "historia", "intriga")
-        ),
-        MediaItem(
-            id = -134L,
-            title = "Arcane",
-            year = 2021,
-            type = MediaType.SERIES,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 9.0,
-            genres = listOf("Acción", "Animación", "Aventura"),
-            durationMinutes = 40,
-            synopsis = "En medio del conflicto entre las ciudades hermanas de Piltover y Zaun, dos hermanas luchan en lados opuestos de una guerra de tecnologías mágicas.",
-            platforms = listOf(p("Netflix")),
-            themeTags = listOf("animacion", "steampunk", "hermanas", "conflicto", "magia", "league of legends")
         ),
         MediaItem(
             id = -135L,
@@ -463,21 +292,9 @@ object ReferenceBank {
             genres = listOf("Crimen", "Drama", "Thriller"),
             durationMinutes = 49,
             synopsis = "Un profesor de química de instituto diagnosticado con cáncer inoperable se asocia con un antiguo alumno para fabricar metanfetamina y asegurar el futuro de su familia.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BMzU5ZGYzNmQtMTdhYy00OGRiLTg0NmQtYjVjNzliZTg1ZGE4XkEyXkFqcGc@._V1_UX420_.jpg",
             platforms = listOf(p("Netflix")),
             themeTags = listOf("drogas", "quimica", "walter white", "albuquerque", "metanfetamina", "crimen")
-        ),
-        MediaItem(
-            id = -136L,
-            title = "Better Call Saul",
-            year = 2015,
-            type = MediaType.SERIES,
-            status = WatchStatus.PENDIENTE,
-            imdbRating = 9.0,
-            genres = listOf("Crimen", "Drama"),
-            durationMinutes = 50,
-            synopsis = "La transformación del abogado de poca monta Jimmy McGill en el extravagante defensor criminal Saul Goodman.",
-            platforms = listOf(p("Netflix")),
-            themeTags = listOf("abogados", "saul goodman", "crimen", "albuquerque", "moral", "drama")
         ),
         MediaItem(
             id = -137L,
@@ -489,6 +306,7 @@ object ReferenceBank {
             genres = listOf("Drama", "Misterio", "Ciencia ficción"),
             durationMinutes = 60,
             synopsis = "Serie antológica que explora un futuro próximo inquietante donde las mayores innovaciones de la humanidad chocan con sus instintos más oscuros.",
+            posterUrl = "https://m.media-amazon.com/images/M/MV5BYzA2N2U5Y2QtOTI1NC00OTI3LWI2OTItNWQ3MTMyYmJhYmRlXkEyXkFqcGc@._V1_UX420_.jpg",
             platforms = listOf(p("Netflix")),
             themeTags = listOf("tecnologia", "distopia", "antologia", "pantalla negra", "inteligencia artificial", "ia", "futuro")
         )

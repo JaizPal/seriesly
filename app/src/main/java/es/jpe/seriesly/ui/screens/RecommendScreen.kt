@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -39,9 +38,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.lazy.items
 import es.jpe.seriesly.domain.model.MediaItem
 import es.jpe.seriesly.domain.model.WatchStatus
 import es.jpe.seriesly.ui.components.MediaItemCard
@@ -59,13 +56,12 @@ fun RecommendScreen(
     modifier: Modifier = Modifier
 ) {
     val prompt by viewModel.recommendPrompt.collectAsState()
-    val result by viewModel.recommendResult.collectAsState()
+    val outcome by viewModel.recommendResult.collectAsState()
     val isLoading by viewModel.recommendIsLoading.collectAsState()
     val myMediaItems by viewModel.mediaItems.collectAsState()
 
     val lazyListState = rememberLazyListState()
     val colorScheme = MaterialTheme.colorScheme
-    val extended = SerieslyThemeDefaults.extendedColors
 
     val examplePrompts = listOf(
         "Una película de ciencia ficción sobre viajes en el tiempo, de menos de dos horas, con nota de al menos 7,5 y que esté en Netflix",
@@ -85,7 +81,7 @@ fun RecommendScreen(
         ) {
             LazyColumn(
                 state = lazyListState,
-                contentPadding = PaddingValues(bottom = 88.dp),
+                contentPadding = PaddingValues(bottom = 100.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 // 1. Cabecera y Campo de texto libre en español
@@ -195,8 +191,9 @@ fun RecommendScreen(
                             }
                         }
                     }
-                } else if (result != null) {
-                    val res = result!!
+                } else if (outcome != null) {
+                    val res = outcome!!
+                    val chips = res.constraints.interpretedChips
 
                     // Chips de restricciones interpretadas y obras descartadas
                     item {
@@ -205,7 +202,7 @@ fun RecommendScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
-                            if (res.interpretedChips.isNotEmpty()) {
+                            if (chips.isNotEmpty()) {
                                 Text(
                                     text = "Criterios interpretados:",
                                     style = SerieslyTypography.titleSmall,
@@ -216,7 +213,7 @@ fun RecommendScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    res.interpretedChips.forEach { chip ->
+                                    chips.forEach { chip ->
                                         Box(
                                             modifier = Modifier
                                                 .clip(CircleShape)
@@ -240,7 +237,7 @@ fun RecommendScreen(
                                 color = colorScheme.onSurfaceVariant
                             )
 
-                            if (res.unfulfillableNote != null) {
+                            if (res.failureSummary != null) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Card(
                                     colors = CardDefaults.cardColors(containerColor = colorScheme.surfaceContainerHigh),
@@ -258,7 +255,7 @@ fun RecommendScreen(
                                         )
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Text(
-                                            text = res.unfulfillableNote,
+                                            text = res.failureSummary,
                                             style = SerieslyTypography.bodyMedium,
                                             color = colorScheme.onSurface
                                         )
@@ -269,8 +266,8 @@ fun RecommendScreen(
                     }
 
                     // Lista de recomendaciones
-                    if (res.recommendations.isNotEmpty()) {
-                        items(res.recommendations, key = { it.mediaItem.id }) { recItem ->
+                    if (res.matches.isNotEmpty()) {
+                        items(res.matches, key = { it.mediaItem.id }) { recItem ->
                             val item = recItem.mediaItem
                             val existingInMyList = myMediaItems.firstOrNull {
                                 it.dedupKey == item.dedupKey || it.titleKey == item.titleKey
@@ -288,7 +285,7 @@ fun RecommendScreen(
                                             .padding(bottom = 6.dp)
                                     ) {
                                         Text(
-                                            text = recItem.explanation,
+                                            text = recItem.reason,
                                             style = SerieslyTypography.labelMedium,
                                             color = colorScheme.onSecondaryContainer,
                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -298,19 +295,18 @@ fun RecommendScreen(
                                     MediaItemCard(
                                         item = displayItem,
                                         inListStatus = existingInMyList?.status,
-                                        onStatusSelected = { newStatus ->
+                                        onStatusSelected = { chosenStatus ->
                                             if (existingInMyList != null) {
-                                                viewModel.updateStatus(existingInMyList, newStatus)
+                                                viewModel.updateStatus(existingInMyList, chosenStatus)
                                             } else {
-                                                viewModel.addMediaItem(item.copy(status = newStatus))
+                                                // Se añade a Mi lista solo cuando el usuario pulsa explícitamente Pendiente/Viendo/Vista
+                                                viewModel.addMediaItem(item.copy(status = chosenStatus))
                                             }
                                         },
                                         onClick = {
-                                            if (existingInMyList != null) {
-                                                onItemClick(existingInMyList)
-                                            } else {
-                                                viewModel.addMediaItem(item)
-                                            }
+                                            // Abrir únicamente la vista previa en la ficha de detalle sin añadir automáticamente a Room
+                                            val previewItem = existingInMyList ?: item.copy(id = 0L)
+                                            onItemClick(previewItem)
                                         }
                                     )
                                 }

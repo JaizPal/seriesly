@@ -228,8 +228,8 @@ fun MediaItemCard(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Grupo de botones conectado Pendiente / Viendo / Vista
-            // Si el item no está en la lista (inListStatus == null y item.id == 0L), ninguno de los 3 segmentos está seleccionado
-            val activeStatus = if (inListStatus != null) item.status else if (item.id != 0L) item.status else null
+            // Si el item NO está en la lista guardada (inListStatus == null), NINGUNO de los 3 segmentos está seleccionado
+            val activeStatus = if (inListStatus != null) item.status else null
             StatusButtonGroup(
                 currentStatus = activeStatus,
                 onStatusSelected = onStatusSelected

@@ -15,12 +15,15 @@ import org.json.JSONObject
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
-class OnlineMediaService {
+class OnlineMediaService(
+    private val tmdbProvider: TmdbMetadataProvider = TmdbMetadataProvider()
+) {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(8, TimeUnit.SECONDS)
+        .connectTimeout(5, TimeUnit.SECONDS)
+        .readTimeout(5, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 
@@ -38,9 +41,16 @@ class OnlineMediaService {
         val cacheKey = "${normalizeText(trimmed)}|$strictMovieOnly"
         searchCache[cacheKey]?.let { return@withContext it }
 
-        val aliases = resolveSearchAliases(trimmed)
         val combinedResults = mutableListOf<OnlineMediaResult>()
 
+        // 1. Si la API de TMDB está disponible, buscar en TMDB primero
+        if (tmdbProvider.isAvailable) {
+            val tmdbResults = tmdbProvider.searchMetadata(trimmed, strictMovieOnly)
+            combinedResults.addAll(tmdbResults)
+        }
+
+        // 2. Si no hay resultados de TMDB o como fuente primaria/secundaria, buscar en IMDb + TVMaze
+        val aliases = resolveSearchAliases(trimmed)
         for (term in aliases) {
             val imdbResults = fetchImdbSuggestions(term)
             combinedResults.addAll(imdbResults)
@@ -50,7 +60,7 @@ class OnlineMediaService {
                 combinedResults.addAll(tvMazeResults)
             }
 
-            if (combinedResults.isNotEmpty()) break
+            if (combinedResults.isNotEmpty() && tmdbProvider.isAvailable) break
         }
 
         val merged = mergeAndDeduplicate(combinedResults)
@@ -68,16 +78,42 @@ class OnlineMediaService {
         val cacheKey = "${normalizeText(title)}|${year ?: 0}|${type.name}"
         posterCache[cacheKey]?.let { return@withContext it }
 
-        val searchResults = searchOnline(title)
-        val match = searchResults.firstOrNull { res ->
-            val normTitleRes = res.titleKey
-            val normTitleTarget = normalizeText(title)
-            val titleMatches = normTitleRes == normTitleTarget || normTitleRes.contains(normTitleTarget) || normTitleTarget.contains(normTitleRes)
-            val yearMatches = year == null || res.year == null || kotlin.math.abs(res.year - year) <= 1
-            titleMatches && yearMatches
-        } ?: searchResults.firstOrNull { !it.posterUrl.isNullOrBlank() }
+        val candidates = searchOnline(title)
+        if (candidates.isEmpty()) return@withContext null
 
-        val foundPoster = match?.posterUrl
+        val normTargetTitle = normalizeText(title)
+
+        // Algoritmo de puntuación de candidatos para carátulas:
+        // +30 mismo tipo, +45 mismo año (+25 ±1 año, +8 ±3 años, -10 resto), +35 título exacto (+18 parcial), +5 fuente IMDb
+        val bestCandidate = candidates.maxByOrNull { res ->
+            var score = 0
+
+            if (!res.posterUrl.isNullOrBlank()) score += 50 else score -= 100
+
+            if (res.type == type) score += 30
+
+            if (year != null && res.year != null) {
+                val diff = abs(res.year - year)
+                when {
+                    diff == 0 -> score += 45
+                    diff == 1 -> score += 25
+                    diff <= 3 -> score += 8
+                    else -> score -= 10
+                }
+            }
+
+            val normResTitle = res.titleKey
+            when {
+                normResTitle == normTargetTitle -> score += 35
+                normResTitle.contains(normTargetTitle) || normTargetTitle.contains(normResTitle) -> score += 18
+            }
+
+            if (res.source == "IMDb") score += 5
+
+            score
+        }
+
+        val foundPoster = bestCandidate?.posterUrl
         if (!foundPoster.isNullOrBlank()) {
             posterCache[cacheKey] = foundPoster
         }
@@ -91,7 +127,7 @@ class OnlineMediaService {
 
         val request = Request.Builder()
             .url(url)
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+            .header("User-Agent", "SerieslyApp/1.0 (Mozilla/5.0 Android)")
             .build()
 
         return runCatching {
@@ -132,7 +168,7 @@ class OnlineMediaService {
                 } else null
 
                 val stars = item.optString("s", "")
-                val synopsis = if (stars.isNotBlank()) "Protagonistas: $stars" else ""
+                val synopsis = if (stars.isNotBlank()) "Reparto: $stars" else ""
 
                 list.add(
                     OnlineMediaResult(
@@ -265,7 +301,6 @@ class OnlineMediaService {
             val normTitleNew = item.titleKey
             val yearNew = item.year
 
-            // Buscar si ya existe una entrada equivalente en mergedList
             val existingIndex = mergedList.indexOfFirst { existing ->
                 val normTitleExisting = existing.titleKey
                 val typeMatches = (existing.type == item.type)
@@ -274,7 +309,7 @@ class OnlineMediaService {
                         (normTitleExisting.isNotBlank() && normTitleNew.isNotBlank() &&
                                 (normTitleExisting.contains(normTitleNew) || normTitleNew.contains(normTitleExisting)))
 
-                val yearMatches = existing.year == null || yearNew == null || kotlin.math.abs(existing.year - yearNew) <= 1
+                val yearMatches = existing.year == null || yearNew == null || abs(existing.year - yearNew) <= 1
 
                 typeMatches && titleMatches && yearMatches
             }
@@ -282,7 +317,6 @@ class OnlineMediaService {
             if (existingIndex < 0) {
                 mergedList.add(item)
             } else {
-                // Fusionar con la entrada existente conservando la mejor información de ambas fuentes
                 val existing = mergedList[existingIndex]
                 val bestPoster = if (!existing.posterUrl.isNullOrBlank()) existing.posterUrl else item.posterUrl
                 val bestRating = existing.imdbRating ?: item.imdbRating
