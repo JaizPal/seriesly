@@ -40,7 +40,7 @@ import es.jpe.seriesly.ui.theme.SerieslyTypography
 
 @Composable
 fun StatusButtonGroup(
-    currentStatus: WatchStatus,
+    currentStatus: WatchStatus?,
     onStatusSelected: (WatchStatus) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -132,9 +132,7 @@ fun StatusButtonGroup(
                             role = Role.Button,
                             onClickLabel = "Marcar como ${status.label}"
                         ) {
-                            if (!isSelected) {
-                                onStatusSelected(status)
-                            }
+                            onStatusSelected(status)
                         },
                     contentAlignment = Alignment.Center
                 ) {

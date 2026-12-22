@@ -9,8 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,12 +21,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.NoteAdd
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -40,10 +37,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +47,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,7 +60,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import es.jpe.seriesly.domain.model.MediaFilter
 import es.jpe.seriesly.domain.model.MediaItem
 import es.jpe.seriesly.domain.model.MediaType
@@ -97,8 +89,8 @@ fun MyListScreen(
     val filter by viewModel.myListFilter.collectAsState()
     val sortOption by viewModel.myListSortOption.collectAsState()
     val selectedCounter by viewModel.selectedCounterStatus.collectAsState()
+    val showAddDialogState by viewModel.showAddMediaDialog.collectAsState()
 
-    var showAddDialog by remember { mutableStateOf(false) }
     var showAddNoteDialog by remember { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf<SideNote?>(null) }
     var sideNotesExpanded by remember { mutableStateOf(true) }
@@ -114,27 +106,7 @@ fun MyListScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showAddDialog = true },
-                containerColor = colorScheme.primary,
-                contentColor = colorScheme.onPrimary,
-                shape = CircleShape
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(imageVector = Icons.Default.Add, contentDescription = "Añadir obra")
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Añadir",
-                        style = SerieslyTypography.labelLarge
-                    )
-                }
-            }
-        }
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -143,7 +115,7 @@ fun MyListScreen(
         ) {
             LazyColumn(
                 state = lazyListState,
-                contentPadding = PaddingValues(bottom = 88.dp),
+                contentPadding = PaddingValues(bottom = 100.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 // 1. Buscador por título
@@ -272,6 +244,7 @@ fun MyListScreen(
                         Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                             MediaItemCard(
                                 item = item,
+                                inListStatus = item.status,
                                 onStatusSelected = { newStatus -> viewModel.updateStatus(item, newStatus) },
                                 onClick = { onItemClick(item) }
                             )
@@ -379,12 +352,12 @@ fun MyListScreen(
         }
     }
 
-    if (showAddDialog) {
+    if (showAddDialogState) {
         AddMediaDialog(
-            onDismiss = { showAddDialog = false },
+            onDismiss = { viewModel.showAddMediaDialog.value = false },
             onAdd = { newItem ->
                 viewModel.addMediaItem(newItem)
-                showAddDialog = false
+                viewModel.showAddMediaDialog.value = false
             }
         )
     }

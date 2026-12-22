@@ -16,19 +16,14 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -36,13 +31,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import es.jpe.seriesly.domain.model.AppearanceMode
 import es.jpe.seriesly.domain.model.ThemePaletteId
 import es.jpe.seriesly.ui.components.AuroraBackground
+import es.jpe.seriesly.ui.components.ExpressiveToolbar
 import es.jpe.seriesly.ui.screens.DiscoverScreen
 import es.jpe.seriesly.ui.screens.MediaDetailSheet
 import es.jpe.seriesly.ui.screens.MyListScreen
 import es.jpe.seriesly.ui.screens.RecommendScreen
 import es.jpe.seriesly.ui.screens.SettingsScreen
 import es.jpe.seriesly.ui.theme.SerieslyTheme
-import es.jpe.seriesly.ui.theme.SerieslyTypography
 import es.jpe.seriesly.ui.viewmodel.MainViewModel
 
 enum class NavTab(
@@ -86,52 +81,18 @@ fun SerieslyMainApp(viewModel: MainViewModel) {
     val detailItem by viewModel.detailItem.collectAsState()
 
     val tabs = NavTab.entries
-    val colorScheme = MaterialTheme.colorScheme
 
     AuroraBackground {
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            bottomBar = {
-                NavigationBar(
-                    containerColor = colorScheme.surfaceContainer.copy(alpha = 0.92f),
-                    contentColor = colorScheme.onSurface
-                ) {
-                    tabs.forEachIndexed { index, tab ->
-                        val isSelected = (selectedTabItem == index)
-                        NavigationBarItem(
-                            selected = isSelected,
-                            onClick = { selectedTabItem = index },
-                            icon = {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.title
-                                )
-                            },
-                            label = {
-                                Text(
-                                    text = tab.title,
-                                    style = SerieslyTypography.labelMedium,
-                                    maxLines = 1
-                                )
-                            },
-                            colors = NavigationBarItemDefaults.colors(
-                                indicatorColor = colorScheme.primaryContainer,
-                                selectedIconColor = colorScheme.onPrimaryContainer,
-                                selectedTextColor = colorScheme.primary,
-                                unselectedIconColor = colorScheme.onSurfaceVariant,
-                                unselectedTextColor = colorScheme.onSurfaceVariant
-                            )
-                        )
-                    }
-                }
-            }
+            containerColor = Color.Transparent
         ) { innerPadding ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
+                // Contenido principal de la pantalla
                 AnimatedContent(
                     targetState = selectedTabItem,
                     transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -155,14 +116,37 @@ fun SerieslyMainApp(viewModel: MainViewModel) {
                         )
                     }
                 }
+
+                // Material 3 Expressive Toolbar flotante en la parte inferior con botón + integrado a la izquierda en "Mi lista"
+                ExpressiveToolbar(
+                    tabs = tabs,
+                    selectedTabIndex = selectedTabItem,
+                    onTabSelected = { selectedTabItem = it },
+                    onAddClick = if (selectedTabItem == 0) {
+                        { viewModel.showAddMediaDialog.value = true }
+                    } else null,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                )
             }
 
             // Ficha de detalle modal
             detailItem?.let { item ->
                 MediaDetailSheet(
                     item = item,
-                    onStatusChange = { newStatus -> viewModel.updateStatus(item, newStatus) },
-                    onUpdateItem = { updated -> viewModel.updateMediaItem(updated) },
+                    onStatusChange = { newStatus ->
+                        if (item.id == 0L) {
+                            viewModel.addMediaItem(item.copy(status = newStatus))
+                        } else {
+                            viewModel.updateStatus(item, newStatus)
+                        }
+                    },
+                    onUpdateItem = { updated ->
+                        if (item.id == 0L) {
+                            viewModel.addMediaItem(updated)
+                        } else {
+                            viewModel.updateMediaItem(updated)
+                        }
+                    },
                     onDeleteItem = { id -> viewModel.deleteMediaItem(id) },
                     onDismiss = { viewModel.detailItem.value = null }
                 )

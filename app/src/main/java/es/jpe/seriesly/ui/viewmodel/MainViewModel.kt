@@ -49,6 +49,7 @@ class MainViewModel(
     val myListFilter = MutableStateFlow(MediaFilter())
     val myListSortOption = MutableStateFlow(SortOption.ADDED_AT)
     val selectedCounterStatus = MutableStateFlow<WatchStatus?>(null)
+    val showAddMediaDialog = MutableStateFlow(false)
 
     // Título en la ficha de detalle
     val detailItem = MutableStateFlow<MediaItem?>(null)

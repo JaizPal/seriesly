@@ -52,7 +52,7 @@ fun DiscoverScreen(
     val lazyListState = rememberLazyListState()
     val colorScheme = MaterialTheme.colorScheme
 
-    // Filtrar resultados online locales
+    // Filtrar resultados online
     val filteredResults = results.filter { filter.matchesOnline(it) }
 
     Scaffold(
@@ -66,7 +66,7 @@ fun DiscoverScreen(
         ) {
             LazyColumn(
                 state = lazyListState,
-                contentPadding = PaddingValues(bottom = 88.dp),
+                contentPadding = PaddingValues(bottom = 100.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
                 // 1. Buscador online
@@ -178,7 +178,7 @@ fun DiscoverScreen(
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "Escribe el título de cualquier película o serie arriba para buscar carátulas, detalles y añadirla al instante a tu lista.",
+                                    text = "Escribe el título de cualquier película o serie arriba para buscar carátulas, detalles y añadirla a tu lista.",
                                     style = SerieslyTypography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -208,25 +208,23 @@ fun DiscoverScreen(
                             it.dedupKey == onlineResult.dedupKey || it.titleKey == onlineResult.titleKey
                         }
 
-                        val itemForCard = existingInMyList ?: onlineResult.toMediaItem(WatchStatus.PENDIENTE)
+                        val cardItem = existingInMyList ?: onlineResult.toMediaItem(WatchStatus.PENDIENTE)
 
                         Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                             MediaItemCard(
-                                item = itemForCard,
+                                item = cardItem,
                                 inListStatus = existingInMyList?.status,
-                                onStatusSelected = { newStatus ->
+                                onStatusSelected = { chosenStatus ->
                                     if (existingInMyList != null) {
-                                        viewModel.updateStatus(existingInMyList, newStatus)
+                                        viewModel.updateStatus(existingInMyList, chosenStatus)
                                     } else {
-                                        viewModel.addMediaItem(onlineResult.toMediaItem(newStatus))
+                                        // Añadir explícitamente a Mi lista cuando el usuario pulsa Pendiente/Viendo/Vista
+                                        viewModel.addMediaItem(onlineResult.toMediaItem(chosenStatus))
                                     }
                                 },
                                 onClick = {
-                                    if (existingInMyList != null) {
-                                        onItemClick(existingInMyList)
-                                    } else {
-                                        viewModel.addMediaItem(onlineResult.toMediaItem(WatchStatus.PENDIENTE))
-                                    }
+                                    // Abrir únicamente la vista previa en la ficha de detalle sin añadir a la lista automáticamente
+                                    onItemClick(cardItem)
                                 }
                             )
                         }

@@ -259,24 +259,46 @@ class OnlineMediaService {
     }
 
     private fun mergeAndDeduplicate(results: List<OnlineMediaResult>): List<OnlineMediaResult> {
-        val map = LinkedHashMap<String, OnlineMediaResult>()
+        val mergedList = mutableListOf<OnlineMediaResult>()
 
         for (item in results) {
-            val key = item.dedupKey
-            val existing = map[key]
-            if (existing == null) {
-                map[key] = item
+            val normTitleNew = item.titleKey
+            val yearNew = item.year
+
+            // Buscar si ya existe una entrada equivalente en mergedList
+            val existingIndex = mergedList.indexOfFirst { existing ->
+                val normTitleExisting = existing.titleKey
+                val typeMatches = (existing.type == item.type)
+
+                val titleMatches = normTitleExisting == normTitleNew ||
+                        (normTitleExisting.isNotBlank() && normTitleNew.isNotBlank() &&
+                                (normTitleExisting.contains(normTitleNew) || normTitleNew.contains(normTitleExisting)))
+
+                val yearMatches = existing.year == null || yearNew == null || kotlin.math.abs(existing.year - yearNew) <= 1
+
+                typeMatches && titleMatches && yearMatches
+            }
+
+            if (existingIndex < 0) {
+                mergedList.add(item)
             } else {
-                // Fusionar conservando la mejor carátula, géneros, duración, nota y sinopsis
+                // Fusionar con la entrada existente conservando la mejor información de ambas fuentes
+                val existing = mergedList[existingIndex]
                 val bestPoster = if (!existing.posterUrl.isNullOrBlank()) existing.posterUrl else item.posterUrl
                 val bestRating = existing.imdbRating ?: item.imdbRating
+                val bestYear = existing.year ?: item.year
                 val bestGenres = if (existing.genres.isNotEmpty()) existing.genres else item.genres
                 val bestDuration = existing.durationMinutes ?: item.durationMinutes
-                val bestSynopsis = if (existing.synopsis.isNotBlank()) existing.synopsis else item.synopsis
+                val bestSynopsis = if (existing.synopsis.isNotBlank() && existing.synopsis.length > item.synopsis.length) {
+                    existing.synopsis
+                } else {
+                    item.synopsis.ifBlank { existing.synopsis }
+                }
 
-                map[key] = existing.copy(
+                mergedList[existingIndex] = existing.copy(
                     posterUrl = bestPoster,
                     imdbRating = bestRating,
+                    year = bestYear,
                     genres = bestGenres,
                     durationMinutes = bestDuration,
                     synopsis = bestSynopsis
@@ -284,6 +306,6 @@ class OnlineMediaService {
             }
         }
 
-        return map.values.toList()
+        return mergedList
     }
 }
