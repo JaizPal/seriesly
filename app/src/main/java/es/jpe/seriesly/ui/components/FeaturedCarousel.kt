@@ -83,7 +83,7 @@ fun FeaturedCarousel(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            items(displayItems, key = { it.id }) { item ->
+            items(displayItems, key = { if (it.id != 0L) it.id else it.dedupKey }) { item ->
                 BlurredPosterCard(
                     posterUrl = item.posterUrl,
                     modifier = Modifier

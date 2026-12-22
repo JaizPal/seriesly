@@ -240,7 +240,7 @@ fun MyListScreen(
                         }
                     }
                 } else {
-                    items(filteredItems, key = { it.id }) { item ->
+                    items(filteredItems, key = { if (it.id != 0L) it.id else it.dedupKey }) { item ->
                         Box(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                             MediaItemCard(
                                 item = item,

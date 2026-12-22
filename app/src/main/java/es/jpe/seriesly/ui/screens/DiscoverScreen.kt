@@ -202,7 +202,7 @@ fun DiscoverScreen(
                         }
                     }
                 } else {
-                    items(filteredResults, key = { it.key }) { onlineResult ->
+                    items(filteredResults, key = { it.key.ifBlank { it.dedupKey } }) { onlineResult ->
                         // Comprobar si ya existe en la lista del usuario
                         val existingInMyList = myMediaItems.firstOrNull {
                             it.dedupKey == onlineResult.dedupKey || it.titleKey == onlineResult.titleKey

@@ -40,11 +40,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import es.jpe.seriesly.domain.model.MediaItem
-import es.jpe.seriesly.domain.model.WatchStatus
 import es.jpe.seriesly.ui.components.MediaItemCard
 import es.jpe.seriesly.ui.components.ScrollProgressTopBar
 import es.jpe.seriesly.ui.components.SingleClearTextField
-import es.jpe.seriesly.ui.theme.SerieslyThemeDefaults
 import es.jpe.seriesly.ui.theme.SerieslyTypography
 import es.jpe.seriesly.ui.viewmodel.MainViewModel
 
@@ -267,7 +265,7 @@ fun RecommendScreen(
 
                     // Lista de recomendaciones
                     if (res.matches.isNotEmpty()) {
-                        items(res.matches, key = { it.mediaItem.id }) { recItem ->
+                        items(res.matches, key = { if (it.mediaItem.id != 0L) "id_${it.mediaItem.id}" else it.mediaItem.dedupKey }) { recItem ->
                             val item = recItem.mediaItem
                             val existingInMyList = myMediaItems.firstOrNull {
                                 it.dedupKey == item.dedupKey || it.titleKey == item.titleKey
