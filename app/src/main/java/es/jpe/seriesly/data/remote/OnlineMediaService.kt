@@ -1,0 +1,289 @@
+package es.jpe.seriesly.data.remote
+
+import es.jpe.seriesly.domain.model.MediaType
+import es.jpe.seriesly.domain.model.OnlineMediaResult
+import es.jpe.seriesly.util.firstAlphanumericChar
+import es.jpe.seriesly.util.normalizeText
+import es.jpe.seriesly.util.resolveSearchAliases
+import es.jpe.seriesly.util.stripHtml
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
+
+class OnlineMediaService {
+
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(8, TimeUnit.SECONDS)
+        .followRedirects(true)
+        .build()
+
+    // Caché en memoria para búsquedas online y carátulas
+    private val searchCache = ConcurrentHashMap<String, List<OnlineMediaResult>>()
+    private val posterCache = ConcurrentHashMap<String, String>()
+
+    suspend fun searchOnline(
+        query: String,
+        strictMovieOnly: Boolean = false
+    ): List<OnlineMediaResult> = withContext(Dispatchers.IO) {
+        val trimmed = query.trim()
+        if (trimmed.length < 2) return@withContext emptyList()
+
+        val cacheKey = "${normalizeText(trimmed)}|$strictMovieOnly"
+        searchCache[cacheKey]?.let { return@withContext it }
+
+        val aliases = resolveSearchAliases(trimmed)
+        val combinedResults = mutableListOf<OnlineMediaResult>()
+
+        for (term in aliases) {
+            val imdbResults = fetchImdbSuggestions(term)
+            combinedResults.addAll(imdbResults)
+
+            if (!strictMovieOnly) {
+                val tvMazeResults = fetchTvMazeShows(term)
+                combinedResults.addAll(tvMazeResults)
+            }
+
+            if (combinedResults.isNotEmpty()) break
+        }
+
+        val merged = mergeAndDeduplicate(combinedResults)
+        if (merged.isNotEmpty()) {
+            searchCache[cacheKey] = merged
+        }
+        return@withContext merged
+    }
+
+    suspend fun resolvePosterForTitle(
+        title: String,
+        year: Int? = null,
+        type: MediaType = MediaType.MOVIE
+    ): String? = withContext(Dispatchers.IO) {
+        val cacheKey = "${normalizeText(title)}|${year ?: 0}|${type.name}"
+        posterCache[cacheKey]?.let { return@withContext it }
+
+        val searchResults = searchOnline(title)
+        val match = searchResults.firstOrNull { res ->
+            val normTitleRes = res.titleKey
+            val normTitleTarget = normalizeText(title)
+            val titleMatches = normTitleRes == normTitleTarget || normTitleRes.contains(normTitleTarget) || normTitleTarget.contains(normTitleRes)
+            val yearMatches = year == null || res.year == null || kotlin.math.abs(res.year - year) <= 1
+            titleMatches && yearMatches
+        } ?: searchResults.firstOrNull { !it.posterUrl.isNullOrBlank() }
+
+        val foundPoster = match?.posterUrl
+        if (!foundPoster.isNullOrBlank()) {
+            posterCache[cacheKey] = foundPoster
+        }
+        return@withContext foundPoster
+    }
+
+    private fun fetchImdbSuggestions(query: String): List<OnlineMediaResult> {
+        val firstChar = firstAlphanumericChar(query)
+        val encoded = runCatching { URLEncoder.encode(query, "UTF-8") }.getOrDefault(query)
+        val url = "https://v3.sg.media-imdb.com/suggestion/$firstChar/$encoded.json"
+
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)")
+            .build()
+
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return emptyList()
+                val body = response.body?.string() ?: return emptyList()
+                parseImdbJson(body)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun parseImdbJson(json: String): List<OnlineMediaResult> {
+        val list = mutableListOf<OnlineMediaResult>()
+        runCatching {
+            val root = JSONObject(json)
+            val d = root.optJSONArray("d") ?: return emptyList()
+
+            for (i in 0 until d.length()) {
+                val item = d.optJSONObject(i) ?: continue
+                val qid = item.optString("qid", "")
+                if (qid !in listOf("movie", "tvMovie", "tvSeries", "tvMiniSeries")) continue
+
+                val title = item.optString("l", "")
+                if (title.isBlank()) continue
+
+                val id = item.optString("id", "")
+                val year = item.optInt("y", 0).takeIf { it > 1900 }
+                val mediaType = if (qid.contains("Series")) MediaType.SERIES else MediaType.MOVIE
+
+                var rawPoster: String? = null
+                val iObj = item.optJSONObject("i")
+                if (iObj != null && iObj.has("imageUrl")) {
+                    rawPoster = iObj.optString("imageUrl", "")
+                }
+
+                val resizedPoster = if (!rawPoster.isNullOrBlank()) {
+                    rawPoster.replace(Regex("\\._V1_.*\\.jpg$"), "._V1_UX420_.jpg")
+                } else null
+
+                val stars = item.optString("s", "")
+                val synopsis = if (stars.isNotBlank()) "Protagonistas: $stars" else ""
+
+                list.add(
+                    OnlineMediaResult(
+                        key = "imdb_$id",
+                        title = title,
+                        originalTitle = title,
+                        year = year,
+                        type = mediaType,
+                        imdbRating = null,
+                        genres = emptyList(),
+                        durationMinutes = null,
+                        synopsis = synopsis,
+                        posterUrl = resizedPoster,
+                        themeTags = emptyList(),
+                        source = "IMDb"
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    private fun fetchTvMazeShows(query: String): List<OnlineMediaResult> {
+        val encoded = runCatching { URLEncoder.encode(query, "UTF-8") }.getOrDefault(query)
+        val url = "https://api.tvmaze.com/search/shows?q=$encoded"
+
+        val request = Request.Builder()
+            .url(url)
+            .header("User-Agent", "SerieslyApp/1.0")
+            .build()
+
+        return runCatching {
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return emptyList()
+                val body = response.body?.string() ?: return emptyList()
+                parseTvMazeJson(body)
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun parseTvMazeJson(json: String): List<OnlineMediaResult> {
+        val list = mutableListOf<OnlineMediaResult>()
+        runCatching {
+            val array = JSONArray(json)
+            for (i in 0 until array.length()) {
+                val wrapper = array.optJSONObject(i) ?: continue
+                val show = wrapper.optJSONObject("show") ?: continue
+
+                val title = show.optString("name", "")
+                if (title.isBlank()) continue
+
+                val id = show.optInt("id", 0)
+                val premiered = show.optString("premiered", "")
+                val year = if (premiered.length >= 4) premiered.substring(0, 4).toIntOrNull() else null
+
+                val ratingObj = show.optJSONObject("rating")
+                val rating = ratingObj?.optDouble("average")?.takeIf { !it.isNaN() && it > 0 }
+
+                val genresArray = show.optJSONArray("genres")
+                val genres = mutableListOf<String>()
+                if (genresArray != null) {
+                    for (g in 0 until genresArray.length()) {
+                        val genreEn = genresArray.optString(g, "")
+                        genres.add(translateGenreToSpanish(genreEn))
+                    }
+                }
+
+                val runtime = show.optInt("runtime", 0).takeIf { it > 0 }
+                    ?: show.optInt("averageRuntime", 0).takeIf { it > 0 }
+
+                val summaryRaw = show.optString("summary", "")
+                val cleanSummary = stripHtml(summaryRaw)
+
+                var posterUrl: String? = null
+                val imageObj = show.optJSONObject("image")
+                if (imageObj != null) {
+                    posterUrl = imageObj.optString("medium", null) ?: imageObj.optString("original", null)
+                }
+
+                list.add(
+                    OnlineMediaResult(
+                        key = "tvmaze_$id",
+                        title = title,
+                        originalTitle = title,
+                        year = year,
+                        type = MediaType.SERIES,
+                        imdbRating = rating,
+                        genres = genres,
+                        durationMinutes = runtime,
+                        synopsis = cleanSummary,
+                        posterUrl = posterUrl,
+                        themeTags = emptyList(),
+                        source = "TVMaze"
+                    )
+                )
+            }
+        }
+        return list
+    }
+
+    private fun translateGenreToSpanish(genre: String): String {
+        return when (genre.trim().lowercase()) {
+            "science-fiction", "sci-fi" -> "Ciencia ficción"
+            "comedy" -> "Comedia"
+            "crime" -> "Crimen"
+            "mystery" -> "Misterio"
+            "action" -> "Acción"
+            "adventure" -> "Aventura"
+            "fantasy" -> "Fantasía"
+            "horror" -> "Terror"
+            "family" -> "Familia"
+            "history" -> "Historia"
+            "sports" -> "Deporte"
+            "anime" -> "Animación"
+            "animation" -> "Animación"
+            "drama" -> "Drama"
+            "thriller" -> "Thriller"
+            "romance" -> "Romance"
+            "music" -> "Música"
+            "biography" -> "Biografía"
+            "documentary" -> "Documental"
+            else -> genre
+        }
+    }
+
+    private fun mergeAndDeduplicate(results: List<OnlineMediaResult>): List<OnlineMediaResult> {
+        val map = LinkedHashMap<String, OnlineMediaResult>()
+
+        for (item in results) {
+            val key = item.dedupKey
+            val existing = map[key]
+            if (existing == null) {
+                map[key] = item
+            } else {
+                // Fusionar conservando la mejor carátula, géneros, duración, nota y sinopsis
+                val bestPoster = if (!existing.posterUrl.isNullOrBlank()) existing.posterUrl else item.posterUrl
+                val bestRating = existing.imdbRating ?: item.imdbRating
+                val bestGenres = if (existing.genres.isNotEmpty()) existing.genres else item.genres
+                val bestDuration = existing.durationMinutes ?: item.durationMinutes
+                val bestSynopsis = if (existing.synopsis.isNotBlank()) existing.synopsis else item.synopsis
+
+                map[key] = existing.copy(
+                    posterUrl = bestPoster,
+                    imdbRating = bestRating,
+                    genres = bestGenres,
+                    durationMinutes = bestDuration,
+                    synopsis = bestSynopsis
+                )
+            }
+        }
+
+        return map.values.toList()
+    }
+}
