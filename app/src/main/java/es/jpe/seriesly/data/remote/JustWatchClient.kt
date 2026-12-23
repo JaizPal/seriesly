@@ -19,6 +19,7 @@ data class JustWatchTitleOffer(
     val imdbId: String?,
     val imdbScore: Double?,
     val runtimeMinutes: Int?,
+    val objectType: String?,
     val offers: List<PlatformEntry>
 )
 
@@ -41,6 +42,7 @@ class JustWatchClient {
                 edges {
                   node {
                     id
+                    objectType
                     content(country: "ES", language: "es") {
                       title
                       originalReleaseYear
@@ -50,6 +52,7 @@ class JustWatchClient {
                     }
                     offers(country: "ES", platform: WEB) {
                       monetizationType
+                      standardWebURL
                       package {
                         clearName
                         shortName
@@ -70,7 +73,7 @@ class JustWatchClient {
             .url("https://apis.justwatch.com/graphql")
             .header("Origin", "https://www.justwatch.com")
             .header("Referer", "https://www.justwatch.com/")
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) JustWatchApp/1.0")
+            .header("User-Agent", USER_AGENT)
             .post(jsonBody.toRequestBody(jsonMediaType))
             .build()
 
@@ -85,8 +88,8 @@ class JustWatchClient {
 
     suspend fun getPopularTitlesPool(
         type: MediaType?,
-        requiredPackageShortName: String?,
-        genreCode: String?,
+        requiredPackages: List<String> = emptyList(),
+        genreCodes: List<String> = emptyList(),
         minYear: Int?,
         maxYear: Int?,
         minImdbScore: Double?,
@@ -100,8 +103,8 @@ class JustWatchClient {
             null -> null
         }
 
-        val packagesJson = if (requiredPackageShortName != null) "[\"$requiredPackageShortName\"]" else "null"
-        val genresJson = if (genreCode != null) "[\"$genreCode\"]" else "null"
+        val packagesJson = if (requiredPackages.isNotEmpty()) requiredPackages.joinToString(prefix = "[", postfix = "]") { "\"$it\"" } else "null"
+        val genresJson = if (genreCodes.isNotEmpty()) genreCodes.joinToString(prefix = "[", postfix = "]") { "\"$it\"" } else "null"
 
         val graphQlQuery = """
             query GetPopularPool {
@@ -119,6 +122,7 @@ class JustWatchClient {
                 edges {
                   node {
                     id
+                    objectType
                     content(country: "ES", language: "es") {
                       title
                       originalReleaseYear
@@ -132,6 +136,7 @@ class JustWatchClient {
                     }
                     offers(country: "ES", platform: WEB) {
                       monetizationType
+                      standardWebURL
                       package {
                         clearName
                         shortName
@@ -151,7 +156,7 @@ class JustWatchClient {
             .url("https://apis.justwatch.com/graphql")
             .header("Origin", "https://www.justwatch.com")
             .header("Referer", "https://www.justwatch.com/")
-            .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) JustWatchApp/1.0")
+            .header("User-Agent", USER_AGENT)
             .post(jsonBody.toRequestBody(jsonMediaType))
             .build()
 
@@ -206,6 +211,7 @@ class JustWatchClient {
             for (i in 0 until edges.length()) {
                 val edge = edges.optJSONObject(i) ?: continue
                 val node = edge.optJSONObject("node") ?: continue
+                val objectType = node.optString("objectType", "MOVIE")
                 val content = node.optJSONObject("content") ?: continue
 
                 val titleEs = content.optString("title", "")
@@ -233,6 +239,7 @@ class JustWatchClient {
                         imdbId = imdbId,
                         imdbScore = imdbScore,
                         runtimeMinutes = runtime,
+                        objectType = objectType,
                         offers = offers
                     )
                 )

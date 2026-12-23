@@ -8,10 +8,25 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
+data class PlatformDef(
+    val name: String,
+    val packages: List<String>,
+    val pattern: Regex
+)
+
+data class GenreDef(
+    val pattern: Regex,
+    val cinemetaGenre: String?,
+    val justWatchCode: String?,
+    val labelEs: String
+)
+
 data class ParsedConstraints(
     val exclusions: List<String> = emptyList(),
     val targetType: MediaType? = null,
     val requestedGenres: List<String> = emptyList(),
+    val cinemetaGenres: List<String> = emptyList(),
+    val justWatchGenres: List<String> = emptyList(),
     val requestedWithoutGenres: List<String> = emptyList(),
     val requestedThemes: List<String> = emptyList(),
     val referenceTitle: String? = null,
@@ -23,11 +38,14 @@ data class ParsedConstraints(
     val minYear: Int? = null,
     val maxYear: Int? = null,
     val targetPlatform: String? = null,
+    val targetPlatformPackages: List<String> = emptyList(),
     val targetPlatformJustWatchCode: String? = null,
     val excludedPlatforms: List<String> = emptyList(),
     val freeOnly: Boolean = false,
     val isThematic: Boolean = false,
     val hardConstraintsCount: Int = 0,
+    val poolUseful: Boolean = false,
+    val poolOnlyCandidate: Boolean = false,
     val residualKeywords: List<String> = emptyList(),
     val interpretedChips: List<String> = emptyList()
 )
@@ -54,131 +72,101 @@ data class RecommendationOutcome(
 object RecommendationEngine {
 
     val SPANISH_STOPWORDS: Set<String> = setOf(
-        "una", "unos", "unas", "para", "sobre", "quiero", "busca", "algo", "entre", "donde",
-        "tenga", "como", "estilo", "tipo", "buena", "mejor", "nota", "imdb", "menos", "horas",
-        "minutos", "pelicula", "peliculas", "peli", "pelis", "serie", "series", "miniserie",
-        "corta", "larga", "reciente", "clasica", "anos", "minimo", "maximo", "gratis",
-        "netflix", "prime", "hbo", "disney", "movistar", "filmin", "skyshowtime", "rtve",
-        "apple", "plus", "video", "play", "show", "obra", "obras", "titulos", "titulo",
-        "ver", "dame", "recomiendame", "por", "favor", "este", "esta", "estos", "estas",
+        "cine", "una", "uno", "unas", "unos", "algo", "quiero", "quieres", "busco", "buscar", "recomienda", "recomiendame",
+        "apetece", "ver", "vea", "para", "con", "sin", "que", "este", "esta", "esten", "estar", "sea", "sean", "tenga", "tengan",
+        "dure", "dura", "duracion", "menos", "mas", "hora", "horas", "minuto", "minutos", "nota", "notas", "imdb",
+        "puntuacion", "valoracion", "anos", "ano", "decada", "los", "las", "del", "por", "como", "pero", "buena", "bueno",
+        "buen", "alta", "alto", "plataforma", "netflix", "hbo", "max", "prime", "video", "amazon", "disney", "movistar",
+        "filmin", "apple", "skyshowtime", "atresplayer", "rtve", "pelicula", "peliculas", "peli", "pelis", "serie",
+        "series", "film", "films", "titulo", "titulos", "corta", "corto", "larga", "largo", "media", "entre", "desde",
+        "hasta", "antes", "despues", "minimo", "minima", "encima", "superior", "igual", "cuando", "donde", "porque", "muy",
+        "bien", "otra", "otro", "otras", "otros", "esto", "eso", "esa", "ese", "esas", "esos", "tambien", "solo", "solamente",
+        "nada", "ningun", "ninguna", "sobre", "dos", "tres", "cuatro", "noventa", "ochenta", "setenta", "sesenta",
+        "comedia", "romantica", "romantico", "romance", "amor", "terror", "miedo", "horror", "thriller", "suspense",
+        "suspenso", "accion", "drama", "dramatica", "crimen", "policiaca", "policial", "animacion", "animada",
+        "animado", "dibujos", "documental", "fantasia", "aventura", "aventuras", "familiar", "historica",
+        "historico", "epoca", "belica", "guerra", "western", "oeste", "vaqueros", "deportiva", "deportes",
+        "biografica", "biopic", "misterio", "musical", "europea", "europeo", "ciencia", "ficcion",
         "humanidad", "mundo", "gente", "personas", "persona", "vida", "adulto", "adultos"
     )
 
-    val EXTRA_TOPIC_STEMS: Map<String, List<String>> = mapOf(
-        "espanolas" to listOf("espanol", "espanola", "espanoles", "espanolas", "espana"),
-        "espanoles" to listOf("espanol", "espanola", "espanoles", "espanolas", "espana"),
-        "espanola" to listOf("espanol", "espanola", "espanoles", "espanolas", "espana"),
-        "espanol" to listOf("espanol", "espanola", "espanoles", "espanolas", "espana"),
-        "medicos" to listOf("hospital", "medicina", "medico", "sanitario", "doctor", "salud"),
-        "medico" to listOf("hospital", "medicina", "medico", "sanitario", "doctor", "salud"),
-        "medicina" to listOf("hospital", "medicina", "medico", "sanitario", "doctor", "salud"),
-        "abogados" to listOf("abogado", "juicio", "tribunal", "ley", "defensor"),
-        "abogado" to listOf("abogado", "juicio", "tribunal", "ley", "defensor"),
-        "cocina" to listOf("cocina", "chef", "restaurante", "comida", "cocinero"),
-        "chef" to listOf("cocina", "chef", "restaurante", "comida", "cocinero"),
-        "japon" to listOf("japon", "fukushima", "shogun", "chihiro", "tokio", "samurai", "japonesa"),
-        "japonesa" to listOf("japon", "fukushima", "shogun", "chihiro", "tokio", "samurai", "japonesa"),
-        "corea" to listOf("corea", "seul", "parasitos", "surcoreana"),
-        "coreana" to listOf("corea", "seul", "parasitos", "surcoreana"),
-        "robos" to listOf("robos", "ladron", "louvre", "lupin", "atraco", "estafa"),
-        "ladron" to listOf("robos", "ladron", "louvre", "lupin", "atraco", "estafa"),
-        "futbol" to listOf("futbol", "baloncesto", "deporte", "equipo", "entrenador"),
-        "zombis" to listOf("zombi", "zombis", "caminantes", "infectados", "muertos vivientes"),
-        "zombi" to listOf("zombi", "zombis", "caminantes", "infectados", "muertos vivientes")
+    val PLATFORM_DEFS: List<PlatformDef> = listOf(
+        PlatformDef("Netflix", listOf("nfx", "nfa"), Regex("""\bnetflix\b""")),
+        PlatformDef("HBO Max", listOf("mxx"), Regex("""\b(hbo|max)\b""")),
+        PlatformDef("Prime Video", listOf("prv", "pva"), Regex("""\b(prime video|amazon prime|amazon)\b""")),
+        PlatformDef("Disney+", listOf("dnp"), Regex("""\bdisney\b""")),
+        PlatformDef("Movistar Plus+", listOf("mp9", "mvs"), Regex("""\bmovistar\b""")),
+        PlatformDef("Filmin", listOf("fil", "fip"), Regex("""\bfilmin\b""")),
+        PlatformDef("Apple TV+", listOf("atp"), Regex("""\bapple tv\b""")),
+        PlatformDef("SkyShowtime", listOf("sst"), Regex("""\bsky ?showtime\b""")),
+        PlatformDef("Atresplayer", listOf("atr"), Regex("""\batres ?player\b""")),
+        PlatformDef("RTVE Play", listOf("rtv"), Regex("""\brtve\b"""))
     )
 
-    val JUSTWATCH_PLATFORM_CODES: Map<String, Pair<String, String>> = mapOf(
-        "netflix" to ("Netflix" to "nfx"),
-        "hbo" to ("HBO Max" to "mxx"),
-        "max" to ("HBO Max" to "mxx"),
-        "prime" to ("Prime Video" to "prv"),
-        "amazon" to ("Prime Video" to "prv"),
-        "disney" to ("Disney+" to "dnp"),
-        "movistar" to ("Movistar Plus+" to "mp9"),
-        "filmin" to ("Filmin" to "fil"),
-        "apple" to ("Apple TV+" to "atp"),
-        "skyshowtime" to ("SkyShowtime" to "sst"),
-        "sky" to ("SkyShowtime" to "sst"),
-        "atresplayer" to ("Atresplayer" to "atr"),
-        "rtve" to ("RTVE Play" to "rtv")
+    val GENRE_DEFS: List<GenreDef> = listOf(
+        GenreDef(Regex("""\b(ciencia ficcion|sci-?fi|scifi)\b"""), "Sci-Fi", "scf", "ciencia ficción"),
+        GenreDef(Regex("""\b(comedia|comica|comico)\b"""), "Comedy", "cmy", "comedia"),
+        GenreDef(Regex("""\b(romantica|romantico|romance|de amor)\b"""), "Romance", "rma", "romántica"),
+        GenreDef(Regex("""\b(terror|de miedo|horror)\b"""), "Horror", "hrr", "terror"),
+        GenreDef(Regex("""\b(thriller|suspense|suspenso)\b"""), "Thriller", "trl", "thriller"),
+        GenreDef(Regex("""\b(accion)\b"""), "Action", "act", "acción"),
+        GenreDef(Regex("""\b(drama|dramatica|dramatico)\b"""), "Drama", "drm", "drama"),
+        GenreDef(Regex("""\b(crimen|policiaca|policial)\b"""), "Crime", "crm", "crimen"),
+        GenreDef(Regex("""\b(animacion|animada|animado|dibujos animados)\b"""), "Animation", "ani", "animación"),
+        GenreDef(Regex("""\b(documental)\b"""), "Documentary", "doc", "documental"),
+        GenreDef(Regex("""\b(fantasia)\b"""), "Fantasy", "fnt", "fantasía"),
+        GenreDef(Regex("""\b(aventuras?)\b"""), "Adventure", null, "aventura"),
+        GenreDef(Regex("""\b(familiar|para toda la familia)\b"""), "Family", "fml", "familiar"),
+        GenreDef(Regex("""\b(historica|historico|de epoca)\b"""), "History", "hst", "histórica"),
+        GenreDef(Regex("""\b(belica|de guerra)\b"""), "War", "war", "bélica"),
+        GenreDef(Regex("""\b(western|del oeste|vaqueros)\b"""), "Western", "wsn", "western"),
+        GenreDef(Regex("""\b(deportiva|de deportes)\b"""), "Sport", "spt", "deportiva"),
+        GenreDef(Regex("""\b(biografica|biopic)\b"""), "Biography", null, "biográfica"),
+        GenreDef(Regex("""\b(misterio)\b"""), "Mystery", null, "misterio"),
+        GenreDef(Regex("""\b(musical)\b"""), null, "msc", "musical"),
+        GenreDef(Regex("""\b(cine europeo|europea|europeo)\b"""), null, "eur", "cine europeo")
     )
 
-    val JUSTWATCH_GENRE_CODES: Map<String, Pair<String, String?>> = mapOf(
-        "ciencia ficcion" to ("Sci-Fi" to "scf"),
-        "sci-fi" to ("Sci-Fi" to "scf"),
-        "scifi" to ("Sci-Fi" to "scf"),
-        "comedia" to ("Comedy" to "cmy"),
-        "romance" to ("Romance" to "rma"),
-        "terror" to ("Horror" to "hrr"),
-        "miedo" to ("Horror" to "hrr"),
-        "suspense" to ("Thriller" to "trl"),
-        "thriller" to ("Thriller" to "trl"),
-        "accion" to ("Action" to "act"),
-        "drama" to ("Drama" to "drm"),
-        "crimen" to ("Crime" to "crm"),
-        "animacion" to ("Animation" to "ani"),
-        "documental" to ("Documentary" to "doc"),
-        "fantasia" to ("Fantasy" to "fnt"),
-        "aventura" to ("Adventure" to null),
-        "familiar" to ("Family" to "fml"),
-        "familia" to ("Family" to "fml"),
-        "historia" to ("History" to "hst"),
-        "historica" to ("History" to "hst"),
-        "belica" to ("War" to "war"),
-        "guerra" to ("War" to "war"),
-        "western" to ("Western" to "wsn"),
-        "deporte" to ("Sport" to "spt"),
-        "biografica" to ("Biography" to null),
-        "misterio" to ("Mystery" to null),
-        "musical" to ("Music" to "msc"),
-        "cine europeo" to ("European" to "eur")
-    )
+    val NEGATION_REGEX = Regex("""\b(sin|nada de|no quiero|no me apetece|no me gusta|evitar|evita|que no sea|no sea|excepto|fuera de)\b[^,;]*$""")
 
-    private fun normalizeString(s: String): String {
-        return Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
-            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
-            .trim()
+    fun normalizeForDetection(text: String): String =
+        Normalizer.normalize(text, Normalizer.Form.NFD)
+            .replace(Regex("[\\u0300-\\u036F]"), "")
+            .lowercase()
+
+    fun isNegated(normalized: String, matchStart: Int): Boolean {
+        val window = normalized.substring(maxOf(0, matchStart - 32), matchStart)
+        return NEGATION_REGEX.containsMatchIn(window)
     }
 
     fun interpretPrompt(rawPrompt: String): ParsedConstraints {
-        val norm = normalizeString(rawPrompt)
+        val norm = normalizeForDetection(rawPrompt)
         if (norm.isBlank()) return ParsedConstraints()
 
         var residualText = norm
         val exclusions = mutableListOf<String>()
         val chips = mutableListOf<String>()
         val requestedGenres = mutableListOf<String>()
+        val cinemetaGenres = mutableListOf<String>()
+        val justWatchGenres = mutableListOf<String>()
         val requestedWithoutGenres = mutableListOf<String>()
         val requestedThemes = mutableListOf<String>()
 
-        // a) Exclusiones primero
-        val exclusionRegex = Regex("(?:sin|nada de|evita|evitando|que no tenga|que no sea de|menos)\\s+([a-z0-9\\s]+?)(?=,|\\.|;| y | o | con | de | en |$)", RegexOption.IGNORE_CASE)
-        exclusionRegex.findAll(norm).forEach { match ->
-            val fullMatch = match.value
-            val groupVal = match.groupValues[1].trim()
-
-            val isLessDurationOrRating = fullMatch.startsWith("menos") && (groupVal.startsWith("de ") || groupVal.any { it.isDigit() })
-            if (!isLessDurationOrRating && groupVal.isNotBlank()) {
-                val cleanFrase = groupVal.split(" ").take(2).joinToString(" ")
-                exclusions.add(cleanFrase)
-                chips.add("Sin «$cleanFrase»")
-                residualText = residualText.replace(fullMatch, " ")
-            }
-        }
-
-        // Extracción de subgéneros y tropos complejos
-        val adultAnimationRegex = Regex("\\b(animacion para adultos|animacion adulta|animada para adultos|dibujos para adultos|anime adulto|adult animation)\\b")
+        // Exclusiones explícitas de subgéneros (ej. animación para adultos)
+        val adultAnimationRegex = Regex("""\b(animacion para adultos|animacion adulta|animada para adultos|dibujos para adultos|anime adulto|adult animation)\b""")
         if (adultAnimationRegex.containsMatchIn(residualText)) {
-            requestedGenres.add("Animación")
-            requestedWithoutGenres.add("Familia")
+            requestedGenres.add("Animation")
+            cinemetaGenres.add("Animation")
+            justWatchGenres.add("ani")
+            requestedWithoutGenres.add("Family")
             requestedThemes.add("animación para adultos")
             chips.add("Animación para adultos 🔞")
             residualText = residualText.replace(adultAnimationRegex, " ")
         }
 
-        // Extracción de obra de referencia (ej. "estilo Dark", "parecida a Interstellar", "como Memento", "como Primer")
+        // Extracción de obra de referencia (ej. "estilo Dark", "como Primer")
         var referenceTitle: String? = null
-        val refRegex = Regex("(?:estilo|parecid[aa] a|como|similar a|al estilo de)\\s+([a-z0-9\\s]{3,25})", RegexOption.IGNORE_CASE)
+        val refRegex = Regex("""(?:estilo|parecid[aa] a|como|similar a|al estilo de)\s+([a-z0-9\s]{3,25})""", RegexOption.IGNORE_CASE)
         val refMatch = refRegex.find(norm)
         if (refMatch != null) {
             val refVal = refMatch.groupValues[1].trim()
@@ -191,134 +179,92 @@ object RecommendationEngine {
 
         // Reconocimiento de origen español
         var isSpanishRequested = false
-        val spanishRegex = Regex("\\b(espanol|espanola|espanoles|espanolas|espana|cine espanol|serie espanola|produccion espanola)\\b")
+        val spanishRegex = Regex("""\b(espanol|espanola|espanoles|espanolas|espana|cine espanol|serie espanola|produccion espanola)\b""")
         if (spanishRegex.containsMatchIn(residualText)) {
             isSpanishRequested = true
             chips.add("Origen: España 🇪🇸")
             residualText = residualText.replace(spanishRegex, " ")
         }
 
-        // Plataformas con ventana de negación (32 caracteres antes)
+        // 3.1 Plataformas y Negaciones (32 chars)
         var targetPlatform: String? = null
-        var targetPlatformCode: String? = null
+        var targetPlatformPackages: List<String> = emptyList()
         val excludedPlatforms = mutableListOf<String>()
 
-        val negationPrefixes = listOf("sin", "nada de", "no quiero", "no me apetece", "no me gusta", "evitar", "evita", "que no sea", "no sea", "excepto", "fuera de")
-
-        JUSTWATCH_PLATFORM_CODES.forEach { (keyword, info) ->
-            val idx = residualText.indexOf(keyword)
-            if (idx >= 0) {
-                val windowStart = max(0, idx - 32)
-                val windowText = residualText.substring(windowStart, idx)
-                val isNegated = negationPrefixes.any { windowText.contains(it) }
-
-                if (isNegated) {
-                    excludedPlatforms.add(info.first)
-                    chips.add("Sin ${info.first}")
+        PLATFORM_DEFS.forEach { pDef ->
+            val match = pDef.pattern.find(residualText)
+            if (match != null) {
+                if (isNegated(residualText, match.range.first)) {
+                    excludedPlatforms.add(pDef.name)
+                    chips.add("Sin ${pDef.name}")
                 } else if (targetPlatform == null) {
-                    targetPlatform = info.first
-                    targetPlatformCode = info.second
-                    chips.add("Plataforma: ${info.first}")
+                    targetPlatform = pDef.name
+                    targetPlatformPackages = pDef.packages
+                    chips.add("Plataforma: ${pDef.name}")
                 }
-                residualText = residualText.replace(keyword, " ")
+                residualText = residualText.replace(match.value, " ")
             }
         }
 
-        // b) Tipo (película / serie solo si se menciona uno)
+        // 3.4 Tipo
         var targetType: MediaType? = null
-        val hasMovie = Regex("\\b(pelicula|peliculas|peli|pelis|film|largometraje)\\b").containsMatchIn(residualText)
-        val hasSeries = Regex("\\b(serie|series|miniserie|miniseries)\\b").containsMatchIn(residualText)
+        val mentionsMovie = Regex("""\b(peliculas?|pelis?|films?)\b""").containsMatchIn(residualText)
+        val mentionsSeries = Regex("""\bseries?\b""").containsMatchIn(residualText)
 
-        if (hasMovie && !hasSeries) {
+        if (mentionsMovie && !mentionsSeries) {
             targetType = MediaType.MOVIE
             chips.add("Tipo: Película")
-            residualText = residualText.replace(Regex("\\b(pelicula|peliculas|peli|pelis|film|largometraje)\\b"), " ")
-        } else if (hasSeries && !hasMovie) {
+            residualText = residualText.replace(Regex("""\b(peliculas?|pelis?|films?)\b"""), " ")
+        } else if (mentionsSeries && !mentionsMovie) {
             targetType = MediaType.SERIES
             chips.add("Tipo: Serie")
-            residualText = residualText.replace(Regex("\\b(serie|series|miniserie|miniseries)\\b"), " ")
+            residualText = residualText.replace(Regex("""\bseries?\b"""), " ")
         }
 
-        // c) Géneros
-        JUSTWATCH_GENRE_CODES.forEach { (keyword, pair) ->
-            if (residualText.contains(keyword)) {
-                val genreName = pair.first
-                if (!requestedGenres.contains(genreName)) {
-                    requestedGenres.add(genreName)
-                    chips.add("Género: $genreName")
+        // 3.2 Géneros
+        GENRE_DEFS.forEach { gDef ->
+            val match = gDef.pattern.find(residualText)
+            if (match != null) {
+                if (isNegated(residualText, match.range.first)) {
+                    gDef.cinemetaGenre?.let { requestedWithoutGenres.add(it) }
+                    chips.add("Sin ${gDef.labelEs}")
+                } else {
+                    if (!requestedGenres.contains(gDef.labelEs)) {
+                        requestedGenres.add(gDef.labelEs)
+                        gDef.cinemetaGenre?.let { cinemetaGenres.add(it) }
+                        gDef.justWatchCode?.let { justWatchGenres.add(it) }
+                        chips.add("Género: ${gDef.labelEs}")
+                    }
                 }
-                residualText = residualText.replace(keyword, " ")
+                residualText = residualText.replace(match.value, " ")
             }
         }
 
-        // e) Duración exacta en minutos
-        var maxDuration: Int? = null
-
-        if (residualText.contains("menos de dos horas") || residualText.contains("menos de 2 horas") || residualText.contains("menos de 120 min")) {
-            maxDuration = 119
-            chips.add("Duración < 2 h")
-            residualText = residualText.replace("menos de dos horas", " ").replace("menos de 2 horas", " ").replace("menos de 120 min", " ")
-        } else if (residualText.contains("menos de hora y media") || residualText.contains("menos de 90 min")) {
-            maxDuration = 89
-            chips.add("Duración < 1.5 h")
-            residualText = residualText.replace("menos de hora y media", " ").replace("menos de 90 min", " ")
-        } else if (residualText.contains("menos de una hora") || residualText.contains("menos de 60 min")) {
-            maxDuration = 59
-            chips.add("Duración < 1 h")
-            residualText = residualText.replace("menos de una hora", " ").replace("menos de 60 min", " ")
-        }
-
-        val minDigitsMatch = Regex("(?:menos de|maximo|hasta|como mucho|no mas de)\\s*(\\d{2,3})\\s*(?:min|minutos)").find(residualText)
-        if (minDigitsMatch != null) {
-            val mins = minDigitsMatch.groupValues[1].toIntOrNull()
-            if (mins != null && mins in 20..600) {
-                maxDuration = mins - 1
-                chips.add("Duración ≤ $mins min")
-                residualText = residualText.replace(minDigitsMatch.value, " ")
-            }
-        }
-
-        val hoursMatch = Regex("(?:menos de|maximo|hasta)\\s*(\\d(?:\\.\\d)?)\\s*h(?:oras?)?").find(residualText)
-        if (hoursMatch != null) {
-            val h = hoursMatch.groupValues[1].toDoubleOrNull()
-            if (h != null) {
-                val totalMins = (h * 60).roundToInt() - 1
-                if (totalMins in 20..600) {
-                    maxDuration = totalMins
-                    chips.add("Duración < ${h} h")
-                    residualText = residualText.replace(hoursMatch.value, " ")
-                }
-            }
-        }
-
-        var shortPreferred = false
-        if (Regex("\\b(corta|corto|cortas|breves|miniserie)\\b").containsMatchIn(residualText)) {
-            shortPreferred = true
-            chips.add("Formato corto")
-            residualText = residualText.replace(Regex("\\b(corta|corto|cortas|breves|miniserie)\\b"), " ")
-        }
-
-        // g) Época / Años (Extraer años primero para que los años 80/90 no pisen la nota)
+        // 3.5 Época
         var minYear: Int? = null
         var maxYear: Int? = null
 
-        val decadeMatch = Regex("anos (50|60|70|80|90|2000|2010|2020)|los (sesenta|setenta|ochenta|noventa)").find(residualText)
+        val decadeMatch = Regex("""(?:anos|los|decada de los|de los)\s*(50|60|70|80|90|2000|2010|2020|cincuenta|sesenta|setenta|ochenta|noventa)\b""").find(residualText)
         if (decadeMatch != null) {
-            val decStr = decadeMatch.groupValues[1].ifBlank { decadeMatch.groupValues[2] }
-            when (decStr) {
-                "50", "sesenta" -> { minYear = 1950; maxYear = 1959; chips.add("Años 50") }
-                "60" -> { minYear = 1960; maxYear = 1969; chips.add("Años 60") }
-                "70", "setenta" -> { minYear = 1970; maxYear = 1979; chips.add("Años 70") }
-                "80", "ochenta" -> { minYear = 1980; maxYear = 1989; chips.add("Años 80") }
-                "90", "noventa" -> { minYear = 1990; maxYear = 1999; chips.add("Años 90") }
-                "2000" -> { minYear = 2000; maxYear = 2009; chips.add("Años 2000") }
-                "2010" -> { minYear = 2010; maxYear = 2019; chips.add("Años 2010") }
-                "2020" -> { minYear = 2020; maxYear = 2029; chips.add("Años 2020") }
+            val decStr = decadeMatch.groupValues[1]
+            val yr = when (decStr) {
+                "50", "cincuenta" -> 1950
+                "60", "sesenta" -> 1960
+                "70", "setenta" -> 1970
+                "80", "ochenta" -> 1980
+                "90", "noventa" -> 1990
+                "2000" -> 2000
+                "2010" -> 2010
+                "2020" -> 2020
+                else -> 1990
             }
+            minYear = yr
+            maxYear = yr + 9
+            chips.add("Época: $minYear-$maxYear")
             residualText = residualText.replace(decadeMatch.value, " ")
         }
 
-        val betweenYearsMatch = Regex("entre (19\\d\\d|20\\d\\d) y (19\\d\\d|20\\d\\d)").find(residualText)
+        val betweenYearsMatch = Regex("""entre (19\d\d|20\d\d) y (19\d\d|20\d\d)""").find(residualText)
         if (betweenYearsMatch != null) {
             minYear = betweenYearsMatch.groupValues[1].toIntOrNull()
             maxYear = betweenYearsMatch.groupValues[2].toIntOrNull()
@@ -326,7 +272,7 @@ object RecommendationEngine {
             residualText = residualText.replace(betweenYearsMatch.value, " ")
         }
 
-        val beforeYearMatch = Regex("antes de (19\\d\\d|20\\d\\d)").find(residualText)
+        val beforeYearMatch = Regex("""(?:antes de|anterior a|anteriores a)\s*(19\d\d|20\d\d)""").find(residualText)
         if (beforeYearMatch != null) {
             val yVal = beforeYearMatch.groupValues[1].toIntOrNull() ?: 2000
             maxYear = yVal - 1
@@ -334,19 +280,90 @@ object RecommendationEngine {
             residualText = residualText.replace(beforeYearMatch.value, " ")
         }
 
-        val afterYearMatch = Regex("(?:despues de|desde) (19\\d\\d|20\\d\\d)").find(residualText)
+        val afterYearMatch = Regex("""(?:despues de|posterior a|posteriores a|desde)\s*(19\d\d|20\d\d)""").find(residualText)
         if (afterYearMatch != null) {
             minYear = afterYearMatch.groupValues[1].toIntOrNull() ?: 2020
             chips.add("Desde $minYear")
             residualText = residualText.replace(afterYearMatch.value, " ")
         }
 
-        // f) Nota mínima (después de extraer los años)
+        // 3.7 Duración máxima
+        var maxDuration: Int? = null
+
+        if (residualText.contains("menos de hora y media")) {
+            maxDuration = 89
+            chips.add("Duración < 1.5 h")
+            residualText = residualText.replace("menos de hora y media", " ")
+        } else if (residualText.contains("hora y media como maximo") || residualText.contains("maximo hora y media")) {
+            maxDuration = 90
+            chips.add("Duración ≤ 90 min")
+            residualText = residualText.replace("hora y media como maximo", " ").replace("maximo hora y media", " ")
+        } else {
+            val lessHoursMatch = Regex("""menos de\s*(\d+|una|un|dos|tres|cuatro)\s*horas?""").find(residualText)
+            if (lessHoursMatch != null) {
+                val hStr = lessHoursMatch.groupValues[1]
+                val hVal = when (hStr) {
+                    "una", "un" -> 1
+                    "dos" -> 2
+                    "tres" -> 3
+                    "cuatro" -> 4
+                    else -> hStr.toIntOrNull() ?: 2
+                }
+                val mins = hVal * 60 - 1
+                if (mins in 20..600) {
+                    maxDuration = mins
+                    chips.add("Duración < $hVal h")
+                    residualText = residualText.replace(lessHoursMatch.value, " ")
+                }
+            } else {
+                val maxHoursMatch = Regex("""(?:maximo|maxima|no mas de|hasta|que no pase de|no supere las?|como mucho)\s*(\d+|una|un|dos|tres|cuatro)\s*horas?""").find(residualText)
+                if (maxHoursMatch != null) {
+                    val hStr = maxHoursMatch.groupValues[1]
+                    val hVal = when (hStr) {
+                        "una", "un" -> 1
+                        "dos" -> 2
+                        "tres" -> 3
+                        "cuatro" -> 4
+                        else -> hStr.toIntOrNull() ?: 2
+                    }
+                    val mins = hVal * 60
+                    if (mins in 20..600) {
+                        maxDuration = mins
+                        chips.add("Duración ≤ $hVal h")
+                        residualText = residualText.replace(maxHoursMatch.value, " ")
+                    }
+                }
+            }
+        }
+
+        if (maxDuration == null) {
+            val lessMinsMatch = Regex("""menos de\s*(\d{2,3})\s*(?:minutos|min)""").find(residualText)
+            if (lessMinsMatch != null) {
+                val mins = lessMinsMatch.groupValues[1].toIntOrNull()
+                if (mins != null && mins in 20..600) {
+                    maxDuration = mins - 1
+                    chips.add("Duración < $mins min")
+                    residualText = residualText.replace(lessMinsMatch.value, " ")
+                }
+            } else {
+                val maxMinsMatch = Regex("""(?:maximo|maxima|no mas de|hasta|que no pase de|como mucho)\s*(\d{2,3})\s*(?:minutos|min)""").find(residualText)
+                if (maxMinsMatch != null) {
+                    val mins = maxMinsMatch.groupValues[1].toIntOrNull()
+                    if (mins != null && mins in 20..600) {
+                        maxDuration = mins
+                        chips.add("Duración ≤ $mins min")
+                        residualText = residualText.replace(maxMinsMatch.value, " ")
+                    }
+                }
+            }
+        }
+
+        // 3.6 Nota mínima
         var minRating: Double? = null
-        val ratingMatch = Regex("(?:nota|puntuacion|imdb|valoracion|calificacion)\\s*(?:de\\s*)?(?:al menos|minimo|minima|mayor que|mayor o igual que|mayor a|mas de|superior a|>=)?\\s*(\\d(?:[.,]\\d)?)\\s*(?:o mas|\\+)?").find(residualText)
+        val ratingMatch = Regex("""(?:nota|puntuacion|valoracion)\s*(?:de\s*)?(?:al menos|minimo|minima|mayor que|mayor o igual que|mayor a|mas de|superior a|de al menos)?\s*(\d(?:[.,]\d)?)\s*(?:o mas|o superior|\+)?\b""").find(residualText)
         if (ratingMatch != null) {
             val rVal = ratingMatch.groupValues[1].replace(',', '.').toDoubleOrNull()
-            if (rVal != null && rVal in 1.0..10.0) {
+            if (rVal != null && rVal in 0.1..10.0) {
                 minRating = rVal
                 chips.add("Nota IMDb ≥ $rVal")
                 residualText = residualText.replace(ratingMatch.value, " ")
@@ -354,26 +371,14 @@ object RecommendationEngine {
         }
 
         if (minRating == null) {
-            val ratingWithDecimalMatch = Regex("(?:al menos|minimo|>=)\\s*(\\d[.,]\\d)").find(residualText)
+            val ratingWithDecimalMatch = Regex("""(?:al menos|como minimo|minimo de|>=|≥)\s*(\d[.,]\d)""").find(residualText)
             if (ratingWithDecimalMatch != null) {
                 val rVal = ratingWithDecimalMatch.groupValues[1].replace(',', '.').toDoubleOrNull()
-                if (rVal != null && rVal in 1.0..10.0) {
+                if (rVal != null && rVal in 0.1..10.0) {
                     minRating = rVal
                     chips.add("Nota IMDb ≥ $rVal")
                     residualText = residualText.replace(ratingWithDecimalMatch.value, " ")
                 }
-            }
-        }
-
-        if (minRating == null) {
-            if (residualText.contains("muy buena") || residualText.contains("excelente") || residualText.contains("imprescindible") || residualText.contains("obra maestra")) {
-                minRating = 8.0
-                chips.add("Nota IMDb ≥ 8,0")
-                residualText = residualText.replace("muy buena", " ").replace("excelente", " ").replace("imprescindible", " ").replace("obra maestra", " ")
-            } else if (residualText.contains("buena nota") || residualText.contains("bien valorada")) {
-                minRating = 7.5
-                chips.add("Nota IMDb ≥ 7,5")
-                residualText = residualText.replace("buena nota", " ").replace("bien valorada", " ")
             }
         }
 
@@ -384,54 +389,54 @@ object RecommendationEngine {
             residualText = residualText.replace("gratis", " ").replace("gratuita", " ")
         }
 
-        // Conteo de restricciones duras e inferencia temática
+        // 3.8 Residuo temático y Decisiones de vía
         val hardCount = (if (targetPlatform != null) 1 else 0) +
                 (if (maxDuration != null) 1 else 0) +
                 (if (minRating != null) 1 else 0) +
                 (if (minYear != null || maxYear != null) 1 else 0)
 
-        val isThematic = referenceTitle != null ||
-                residualText.contains("sobre") ||
-                residualText.contains("como") ||
-                residualText.contains("ambientada en") ||
-                residualText.contains("trate de") ||
-                residualText.contains("parecido a") ||
-                residualText.split(" ").count { it.length >= 4 && !SPANISH_STOPWORDS.contains(it) } >= 2
-
-        // Palabras clave residuales
-        val cleanedResidualWords = residualText
-            .replace(Regex("[^a-z0-9\\s]"), " ")
-            .split(Regex("\\s+"))
+        val residueWords = residualText
+            .replace(Regex("""[^a-z0-9\s]"""), " ")
+            .split(Regex("""\s+"""))
             .map { it.trim() }
-            .filter { it.length >= 4 && !it.all { char -> char.isDigit() } && !SPANISH_STOPWORDS.contains(it) }
+            .filter { it.length >= 3 && !it.all { char -> char.isDigit() } && !SPANISH_STOPWORDS.contains(it) }
 
-        val expandedKeywords = mutableListOf<String>()
-        cleanedResidualWords.forEach { word ->
-            expandedKeywords.add(word)
-            EXTRA_TOPIC_STEMS[word]?.let { expandedKeywords.addAll(it) }
-        }
+        val isThematic = residueWords.size > 1 ||
+                referenceTitle != null ||
+                Regex("""\b(sobre|como|ambientad\w*|trate de|parecid\w* a)\b""").containsMatchIn(norm)
+
+        val poolUseful = hardCount >= 2 ||
+                (targetPlatform != null && (requestedGenres.isNotEmpty() || targetType != null)) ||
+                (requestedGenres.isNotEmpty() && hardCount >= 1)
+
+        val poolOnlyCandidate = poolUseful && !isThematic && (hardCount >= 2 || targetPlatform != null || requestedGenres.isNotEmpty())
 
         return ParsedConstraints(
             exclusions = exclusions,
             targetType = targetType,
             requestedGenres = requestedGenres.distinct(),
+            cinemetaGenres = cinemetaGenres.distinct(),
+            justWatchGenres = justWatchGenres.distinct(),
             requestedWithoutGenres = requestedWithoutGenres.distinct(),
             requestedThemes = requestedThemes.distinct(),
             referenceTitle = referenceTitle,
             isSpanishRequested = isSpanishRequested,
             maxDuration = maxDuration,
             minDuration = null,
-            shortPreferred = shortPreferred,
+            shortPreferred = false,
             minRating = minRating,
             minYear = minYear,
             maxYear = maxYear,
             targetPlatform = targetPlatform,
-            targetPlatformJustWatchCode = targetPlatformCode,
+            targetPlatformPackages = targetPlatformPackages,
+            targetPlatformJustWatchCode = targetPlatformPackages.firstOrNull(),
             excludedPlatforms = excludedPlatforms,
             freeOnly = freeOnly,
             isThematic = isThematic,
             hardConstraintsCount = hardCount,
-            residualKeywords = expandedKeywords.distinct(),
+            poolUseful = poolUseful,
+            poolOnlyCandidate = poolOnlyCandidate,
+            residualKeywords = residueWords.distinct(),
             interpretedChips = chips
         )
     }
@@ -460,9 +465,8 @@ object RecommendationEngine {
         val matches = mutableListOf<RecommendationItem>()
 
         for ((item, isFromList) in combinedMap.values) {
-            val haystack = normalizeString("${item.title} ${item.genres.joinToString(" ")} ${item.themeTags.joinToString(" ")} ${item.synopsis}")
+            val haystack = normalizeForDetection("${item.title} ${item.genres.joinToString(" ")} ${item.themeTags.joinToString(" ")} ${item.synopsis}")
 
-            // 0. Filtro estricto por origen español
             if (constraints.isSpanishRequested) {
                 val isSpanishMatch = item.isSpanish ||
                         haystack.contains("espanol") || haystack.contains("espanola") ||
@@ -476,10 +480,9 @@ object RecommendationEngine {
                 }
             }
 
-            // Exclusión de géneros no deseados
             if (constraints.requestedWithoutGenres.isNotEmpty()) {
                 val hasForbiddenGenre = item.genres.any { g ->
-                    constraints.requestedWithoutGenres.any { wg -> normalizeString(wg) == normalizeString(g) }
+                    constraints.requestedWithoutGenres.any { wg -> normalizeForDetection(wg) == normalizeForDetection(g) }
                 }
                 if (hasForbiddenGenre) {
                     failureCounts["Exclusión de género"] = (failureCounts["Exclusión de género"] ?: 0) + 1
@@ -487,7 +490,6 @@ object RecommendationEngine {
                 }
             }
 
-            // Exclusión de plataformas no deseadas
             if (constraints.excludedPlatforms.isNotEmpty()) {
                 val hasExcludedPlatform = constraints.excludedPlatforms.any { exP -> item.hasPlatform(exP) }
                 if (hasExcludedPlatform) {
@@ -496,33 +498,16 @@ object RecommendationEngine {
                 }
             }
 
-            // 1. Exclusiones
-            if (constraints.exclusions.isNotEmpty()) {
-                val hasExclusion = constraints.exclusions.any { ex ->
-                    val cleanEx = normalizeString(ex)
-                    if (cleanEx.length >= 4) {
-                        haystack.contains(cleanEx)
-                    } else false
-                }
-                if (hasExclusion) {
-                    failureCounts["Exclusión"] = (failureCounts["Exclusión"] ?: 0) + 1
-                    continue
-                }
-            }
-
-            // 2. Tipo exacto
             if (constraints.targetType != null && item.type != constraints.targetType) {
                 failureCounts["Tipo (${constraints.targetType.label})"] = (failureCounts["Tipo (${constraints.targetType.label})"] ?: 0) + 1
                 continue
             }
 
-            // 3. Nota mínima
             if (constraints.minRating != null && (item.imdbRating == null || item.imdbRating < constraints.minRating)) {
                 failureCounts["Nota mínima (≥ ${constraints.minRating})"] = (failureCounts["Nota mínima (≥ ${constraints.minRating})"] ?: 0) + 1
                 continue
             }
 
-            // 4. Rango de años
             if (constraints.minYear != null && (item.year == null || item.year < constraints.minYear)) {
                 failureCounts["Año mínimo (${constraints.minYear})"] = (failureCounts["Año mínimo (${constraints.minYear})"] ?: 0) + 1
                 continue
@@ -532,24 +517,21 @@ object RecommendationEngine {
                 continue
             }
 
-            // 5. Duración
             if (constraints.maxDuration != null && item.durationMinutes != null && item.durationMinutes > constraints.maxDuration) {
                 failureCounts["Duración máxima (< ${constraints.maxDuration + 1} min)"] = (failureCounts["Duración máxima (< ${constraints.maxDuration + 1} min)"] ?: 0) + 1
                 continue
             }
 
-            // 6. Plataforma en España
             if (constraints.targetPlatform != null && !item.hasPlatform(constraints.targetPlatform)) {
                 failureCounts["Plataforma en España (${constraints.targetPlatform})"] = (failureCounts["Plataforma en España (${constraints.targetPlatform})"] ?: 0) + 1
                 continue
             }
 
-            // 7. Géneros (En conjunto verificado local exige al menos coincidencia en géneros)
             var matchedGenreCount = 0
             if (constraints.requestedGenres.isNotEmpty()) {
                 val matchesGenre = constraints.requestedGenres.any { g ->
-                    val normG = normalizeString(g)
-                    val genreMatched = item.genres.any { normalizeString(it) == normG }
+                    val normG = normalizeForDetection(g)
+                    val genreMatched = item.genres.any { normalizeForDetection(it) == normG }
                     if (genreMatched) {
                         matchedGenreCount++
                         true
@@ -562,7 +544,6 @@ object RecommendationEngine {
                 }
             }
 
-            // Puntuación de relevancia y porcentaje de afinidad
             val rawScore = matchedGenreCount * 3.5 + (item.imdbRating ?: 6.0) * 0.5
             val affinityPct = min(99, (75 + (rawScore * 1.5)).toInt())
 
@@ -609,10 +590,10 @@ object RecommendationEngine {
         if (constraints.isSpanishRequested) {
             details.add("Producción española 🇪🇸")
         }
-        if (constraints.requestedGenres.contains("Animación") && constraints.requestedWithoutGenres.contains("Familia")) {
+        if (constraints.cinemetaGenres.contains("Animation") && constraints.requestedWithoutGenres.contains("Family")) {
             details.add("Animación para adultos 🔞")
         } else if (constraints.requestedGenres.isNotEmpty()) {
-            val matched = item.genres.filter { g -> constraints.requestedGenres.any { normalizeString(it) == normalizeString(g) } }
+            val matched = item.genres.filter { g -> constraints.requestedGenres.any { normalizeForDetection(it) == normalizeForDetection(g) } }
             if (matched.isNotEmpty()) details.add("Género: ${matched.joinToString(", ")}")
         }
         if (item.imdbRating != null) {

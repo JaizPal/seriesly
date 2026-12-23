@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 class TmdbRecommendationService(
-    private val apiKey: String = "07392512b2a92ab249f8b8692814ac1d"
+    private val apiKey: String = es.jpe.seriesly.BuildConfig.TMDB_API_KEY
 ) {
 
     private val client = OkHttpClient.Builder()

@@ -1,6 +1,5 @@
 package es.jpe.seriesly.domain.recommendation
 
-import es.jpe.seriesly.data.local.ReferenceBank
 import es.jpe.seriesly.domain.model.MediaItem
 import es.jpe.seriesly.domain.model.MediaType
 import es.jpe.seriesly.domain.model.PlatformCategory
@@ -24,7 +23,7 @@ class RecommendationEngineTest {
             type = MediaType.MOVIE,
             status = WatchStatus.VIENDO,
             imdbRating = 6.7,
-            genres = listOf("Drama", "Ciencia ficción", "Thriller"),
+            genres = listOf("Drama", "Sci-Fi", "Thriller"),
             durationMinutes = 77,
             synopsis = "Dos ingenieros construyen un dispositivo de comprobación de errores en su garaje que involuntariamente les permite viajar en el tiempo.",
             platforms = emptyList(),
@@ -37,7 +36,7 @@ class RecommendationEngineTest {
             type = MediaType.MOVIE,
             status = WatchStatus.VISTA,
             imdbRating = 7.2,
-            genres = listOf("Comedia", "Drama", "Familia"),
+            genres = listOf("Comedy", "Drama", "Family"),
             durationMinutes = 124,
             synopsis = "Un entrenador profesional de baloncesto es condenado a realizar servicios comunitarios dirigiendo a un equipo.",
             platforms = listOf(p("Netflix"), p("RTVE Play", PlatformCategory.GRATIS)),
@@ -64,7 +63,7 @@ class RecommendationEngineTest {
             type = MediaType.SERIES,
             status = WatchStatus.PENDIENTE,
             imdbRating = 8.2,
-            genres = listOf("Ciencia ficción", "Aventura"),
+            genres = listOf("Sci-Fi", "Adventure"),
             durationMinutes = 70,
             synopsis = "Una institución secreta protege el pasado de España mediante puertas que permiten viajar por la historia.",
             platforms = listOf(p("RTVE Play", PlatformCategory.GRATIS)),
@@ -78,7 +77,7 @@ class RecommendationEngineTest {
             type = MediaType.SERIES,
             status = WatchStatus.PENDIENTE,
             imdbRating = 9.0,
-            genres = listOf("Animación", "Acción", "Ciencia ficción"),
+            genres = listOf("Animation", "Action", "Sci-Fi"),
             durationMinutes = 40,
             synopsis = "Las tensiones entre dos ciudades se intensifican con la creación de una nueva tecnología mágica en esta serie de animación para adultos.",
             platforms = listOf(p("Netflix")),
@@ -91,7 +90,7 @@ class RecommendationEngineTest {
             type = MediaType.SERIES,
             status = WatchStatus.PENDIENTE,
             imdbRating = 6.3,
-            genres = listOf("Animación", "Familia"),
+            genres = listOf("Animation", "Family"),
             durationMinutes = 5,
             synopsis = "Serie infantil para niños de preescolar.",
             platforms = listOf(p("Netflix")),
@@ -105,7 +104,7 @@ class RecommendationEngineTest {
         val constraints = RecommendationEngine.interpretPrompt(prompt)
 
         assertEquals(MediaType.MOVIE, constraints.targetType)
-        assertTrue(constraints.requestedGenres.contains("Sci-Fi"))
+        assertTrue(constraints.cinemetaGenres.contains("Sci-Fi"))
         assertEquals(119, constraints.maxDuration)
         assertEquals(7.5, constraints.minRating ?: 0.0, 0.01)
         assertEquals("Netflix", constraints.targetPlatform)
@@ -128,7 +127,7 @@ class RecommendationEngineTest {
         val constraints = RecommendationEngine.interpretPrompt(prompt)
 
         assertEquals(MediaType.SERIES, constraints.targetType)
-        assertTrue(constraints.requestedGenres.contains("Thriller"))
+        assertTrue(constraints.cinemetaGenres.contains("Thriller"))
         assertTrue(constraints.exclusions.any { it.contains("terror") } || constraints.requestedWithoutGenres.contains("Horror"))
     }
 
@@ -156,8 +155,8 @@ class RecommendationEngineTest {
         val constraints = RecommendationEngine.interpretPrompt(prompt)
 
         assertEquals(MediaType.SERIES, constraints.targetType)
-        assertTrue(constraints.requestedGenres.contains("Animación"))
-        assertTrue(constraints.requestedWithoutGenres.contains("Familia"))
+        assertTrue(constraints.cinemetaGenres.contains("Animation"))
+        assertTrue(constraints.requestedWithoutGenres.contains("Family"))
     }
 
     @Test

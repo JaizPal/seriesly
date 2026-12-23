@@ -12,6 +12,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlin.math.abs
 import kotlin.math.min
 
 object CinemetaJustWatchEngine {
@@ -24,6 +25,34 @@ object CinemetaJustWatchEngine {
         "Antidisturbios", "30 monedas", "Elite", "As bestas", "La sociedad de la nieve",
         "Arde Madrid", "Veneno", "Hierro", "Crematorio", "Furia"
     )
+
+    fun normTitle(text: String): String =
+        RecommendationEngine.normalizeForDetection(text)
+            .replace(Regex("""[^a-z0-9]+"""), " ")
+            .trim()
+            .replace(Regex("""^(the|el|la|los|las|un|una)\s+"""), "")
+
+    fun identityScore(query: String, meta: CinemetaMetaItem, candidateType: MediaType, candidateYear: Int?): Double {
+        val wanted = normTitle(query)
+        val found = normTitle(meta.name)
+        var score = when {
+            wanted == found -> 3.0
+            found.length >= 4 && (wanted.startsWith(found) || found.startsWith(wanted)) -> 2.0
+            found.length >= 5 && (wanted.contains(found) || found.contains(wanted)) -> 1.0
+            else -> 0.0
+        }
+        if (meta.type != candidateType) score -= 1.0
+        if (candidateYear != null && meta.year != null) {
+            val diff = abs(candidateYear - meta.year)
+            if (diff > 2) return 0.0
+            score += when (diff) {
+                0 -> 2.0
+                1 -> 1.0
+                else -> 0.0
+            }
+        }
+        return score
+    }
 
     suspend fun executeSearch(
         rawPrompt: String,
@@ -38,43 +67,31 @@ object CinemetaJustWatchEngine {
         val failureCounts = mutableMapOf<String, Int>()
 
         // PASO 2. DECIDIR VÍAS
-        val isVerifiedPoolUseful = constraints.hardConstraintsCount >= 1 ||
-                constraints.isSpanishRequested ||
-                constraints.requestedGenres.isNotEmpty() ||
-                constraints.targetPlatform != null ||
-                constraints.targetType != null ||
-                constraints.maxDuration != null ||
-                constraints.minRating != null
-
-        val useVerifiedPoolOnly = isVerifiedPoolUseful && !constraints.isThematic
+        val isVerifiedPoolUseful = constraints.poolUseful
+        val useVerifiedPoolOnly = constraints.poolOnlyCandidate
 
         val offset = (page - 1) * 20
 
         // PASO 3. CONJUNTO VERIFICADO JUSTWATCH -> CINEMETA
         if (isVerifiedPoolUseful) {
-            val genrePair = RecommendationEngine.JUSTWATCH_GENRE_CODES.values.firstOrNull { pair ->
-                constraints.requestedGenres.any { normalizeText(it) == normalizeText(pair.first) }
-            }
-            val genreJwCode = genrePair?.second
-
             val poolOffers = justWatchClient.getPopularTitlesPool(
                 type = constraints.targetType,
-                requiredPackageShortName = constraints.targetPlatformJustWatchCode,
-                genreCode = genreJwCode,
+                requiredPackages = constraints.targetPlatformPackages,
+                genreCodes = constraints.justWatchGenres,
                 minYear = constraints.minYear,
                 maxYear = constraints.maxYear,
                 minImdbScore = constraints.minRating,
                 maxRuntimeMinutes = constraints.maxDuration,
-                first = 25,
+                first = 30,
                 offset = offset
             )
 
-            // Verificar cada uno en Cinemeta con concurrencia máxima 10
+            // Verificar cada uno en Cinemeta usando el objectType real del nodo JustWatch con concurrencia máxima 10
             val semaphore = Semaphore(10)
             val poolDeferred = poolOffers.map { jwItem ->
                 async {
                     semaphore.withPermit {
-                        val type = constraints.targetType ?: MediaType.MOVIE
+                        val type = if (jwItem.objectType == "SHOW") MediaType.SERIES else (constraints.targetType ?: MediaType.MOVIE)
                         val meta = cinemetaClient.getMetaDetails(type, jwItem.imdbId!!)
                         if (meta != null) {
                             jwItem to meta
@@ -89,19 +106,23 @@ object CinemetaJustWatchEngine {
             for ((jwItem, meta) in fetchedPool) {
                 if (constraints.minYear != null && (meta.year == null || meta.year < constraints.minYear)) {
                     discardedCount++
+                    failureCounts["Época"] = (failureCounts["Época"] ?: 0) + 1
                     continue
                 }
                 if (constraints.maxYear != null && (meta.year == null || meta.year > constraints.maxYear)) {
                     discardedCount++
+                    failureCounts["Época"] = (failureCounts["Época"] ?: 0) + 1
                     continue
                 }
                 if (constraints.minRating != null && (meta.imdbRating == null || meta.imdbRating < constraints.minRating)) {
                     discardedCount++
+                    failureCounts["Nota mínima"] = (failureCounts["Nota mínima"] ?: 0) + 1
                     continue
                 }
                 if (constraints.maxDuration != null) {
                     if (meta.runtimeMinutes == null || meta.runtimeMinutes > constraints.maxDuration) {
                         discardedCount++
+                        failureCounts["Duración máxima"] = (failureCounts["Duración máxima"] ?: 0) + 1
                         continue
                     }
                 }
@@ -122,17 +143,50 @@ object CinemetaJustWatchEngine {
 
                     if (!isSpanishShow) {
                         discardedCount++
+                        failureCounts["Origen español"] = (failureCounts["Origen español"] ?: 0) + 1
                         continue
                     }
                 }
 
-                // Exigir géneros requeridos
-                if (constraints.requestedGenres.isNotEmpty()) {
-                    val hasAnyGenre = constraints.requestedGenres.any { reqG ->
-                        meta.genres.any { normalizeText(it) == normalizeText(reqG) }
+                // Exclusión de géneros no deseados
+                if (constraints.requestedWithoutGenres.isNotEmpty()) {
+                    val hasForbidden = meta.genres.any { g ->
+                        constraints.requestedWithoutGenres.any { wg -> RecommendationEngine.normalizeForDetection(wg) == RecommendationEngine.normalizeForDetection(g) }
                     }
-                    if (!hasAnyGenre) {
+                    if (hasForbidden) {
                         discardedCount++
+                        failureCounts["Exclusión de género"] = (failureCounts["Exclusión de género"] ?: 0) + 1
+                        continue
+                    }
+                }
+
+                // Exclusión de plataformas
+                if (constraints.excludedPlatforms.isNotEmpty()) {
+                    val hasExcludedP = jwItem.offers.any { off ->
+                        constraints.excludedPlatforms.any { exP -> RecommendationEngine.normalizeForDetection(exP) == RecommendationEngine.normalizeForDetection(off.name) }
+                    }
+                    if (hasExcludedP) {
+                        discardedCount++
+                        failureCounts["Plataforma excluida"] = (failureCounts["Plataforma excluida"] ?: 0) + 1
+                        continue
+                    }
+                }
+
+                // Acceso gratis
+                if (constraints.freeOnly && jwItem.offers.none { it.category == es.jpe.seriesly.domain.model.PlatformCategory.GRATIS }) {
+                    discardedCount++
+                    failureCounts["Plataforma gratuita"] = (failureCounts["Plataforma gratuita"] ?: 0) + 1
+                    continue
+                }
+
+                // Exigir TODOS los géneros requeridos (AND logic en esta vía)
+                if (constraints.cinemetaGenres.isNotEmpty()) {
+                    val allGenresMatched = constraints.cinemetaGenres.all { reqG ->
+                        meta.genres.any { RecommendationEngine.normalizeForDetection(it) == RecommendationEngine.normalizeForDetection(reqG) }
+                    }
+                    if (!allGenresMatched) {
+                        discardedCount++
+                        failureCounts["Géneros (AND)"] = (failureCounts["Géneros (AND)"] ?: 0) + 1
                         continue
                     }
                 }
@@ -171,6 +225,12 @@ object CinemetaJustWatchEngine {
                     )
                 )
             }
+
+            // Ordenar por nota descendente y año descendente conservando top 12
+            verifiedPoolItems.sortWith(
+                compareByDescending<RecommendationItem> { it.mediaItem.imdbRating ?: -1.0 }
+                    .thenByDescending { it.mediaItem.year ?: 0 }
+            )
         }
 
         // PASO 4 Y 5. VÍA TEMÁTICA / BÚSQUEDA POR TÍTULO Y REFERENCIAS
@@ -188,7 +248,7 @@ object CinemetaJustWatchEngine {
                 for (t in typesToQuery) {
                     val searchResults = cinemetaClient.searchCatalog(t, q)
                     for (meta in searchResults.take(6)) {
-                        val score = scoreIdentity(q, meta, constraints)
+                        val score = identityScore(q, meta, t, meta.year)
                         if (score >= 1.5) {
                             candidateMetas.add(meta to score)
                         }
@@ -203,6 +263,7 @@ object CinemetaJustWatchEngine {
                     semaphore.withPermit {
                         val fullMeta = cinemetaClient.getMetaDetails(meta.type, meta.imdbId)
                         if (fullMeta != null) {
+                            // Reverificar año con tolerancia ±2
                             if (constraints.minYear != null && fullMeta.year != null && fullMeta.year < constraints.minYear - 2) return@withPermit null
                             if (constraints.maxYear != null && fullMeta.year != null && fullMeta.year > constraints.maxYear + 2) return@withPermit null
 
@@ -239,9 +300,10 @@ object CinemetaJustWatchEngine {
                     }
                 }
 
-                if (constraints.requestedGenres.isNotEmpty()) {
-                    val hasAnyGenre = constraints.requestedGenres.any { reqG ->
-                        meta.genres.any { normalizeText(it) == normalizeText(reqG) }
+                // Vía temática exige coincidencia OR en géneros
+                if (constraints.cinemetaGenres.isNotEmpty()) {
+                    val hasAnyGenre = constraints.cinemetaGenres.any { reqG ->
+                        meta.genres.any { RecommendationEngine.normalizeForDetection(it) == RecommendationEngine.normalizeForDetection(reqG) }
                     }
                     if (!hasAnyGenre) {
                         discardedCount++
@@ -283,13 +345,13 @@ object CinemetaJustWatchEngine {
             }
         }
 
-        // PASO 7. FUSIÓN Y PARCIALES
+        // PASO 7. FUSIÓN Y PARCIALES (Mantener primero la vía temática si existía, y completar con conjunto verificado)
         val mergedList = LinkedHashMap<String, RecommendationItem>()
 
-        verifiedPoolItems.forEach { item ->
+        thematicItems.forEach { item ->
             mergedList[item.mediaItem.imdbId ?: item.mediaItem.dedupKey] = item
         }
-        thematicItems.forEach { item ->
+        verifiedPoolItems.forEach { item ->
             val key = item.mediaItem.imdbId ?: item.mediaItem.dedupKey
             if (!mergedList.containsKey(key)) {
                 mergedList[key] = item
@@ -319,34 +381,6 @@ object CinemetaJustWatchEngine {
             failureSummary = failureSummary,
             fallbackOnlineQuery = rawPrompt
         )
-    }
-
-    private fun scoreIdentity(
-        query: String,
-        meta: CinemetaMetaItem,
-        constraints: ParsedConstraints
-    ): Double {
-        var score = 0.0
-        val normQuery = normalizeText(query)
-        val normMetaName = normalizeText(meta.name)
-
-        when {
-            normMetaName == normQuery -> score += 3.0
-            normMetaName.startsWith(normQuery) -> score += 2.0
-            normMetaName.contains(normQuery) || normQuery.contains(normMetaName) -> score += 1.0
-            else -> score += 1.5
-        }
-
-        if (constraints.targetType != null && meta.type != constraints.targetType) {
-            score -= 1.0
-        }
-
-        if (constraints.minYear != null && meta.year != null) {
-            val diff = kotlin.math.abs(meta.year - constraints.minYear)
-            if (diff == 0) score += 2.0 else if (diff == 1) score += 1.0
-        }
-
-        return score
     }
 
     private fun buildVerifiedReason(item: MediaItem, constraints: ParsedConstraints): String {
