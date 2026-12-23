@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import es.jpe.seriesly.data.remote.TmdbRecommendationService
 import es.jpe.seriesly.data.repository.MediaRepository
 import es.jpe.seriesly.domain.model.AppearanceMode
 import es.jpe.seriesly.domain.model.MediaFilter
@@ -15,9 +16,7 @@ import es.jpe.seriesly.domain.model.SideNote
 import es.jpe.seriesly.domain.model.SortOption
 import es.jpe.seriesly.domain.model.ThemePaletteId
 import es.jpe.seriesly.domain.model.WatchStatus
-import es.jpe.seriesly.domain.recommendation.ParsedConstraints
-import es.jpe.seriesly.domain.recommendation.RecommendationEngine
-import es.jpe.seriesly.domain.recommendation.RecommendationItem
+import es.jpe.seriesly.domain.recommendation.CinemetaJustWatchEngine
 import es.jpe.seriesly.domain.recommendation.RecommendationOutcome
 import es.jpe.seriesly.util.normalizeText
 import kotlinx.coroutines.Job
@@ -33,6 +32,8 @@ import kotlinx.coroutines.launch
 class MainViewModel(
     private val repository: MediaRepository
 ) : ViewModel() {
+
+    private val tmdbRecommendationService = TmdbRecommendationService()
 
     val mediaItems: StateFlow<List<MediaItem>> = repository.allMediaItemsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -56,7 +57,7 @@ class MainViewModel(
     // Título en la ficha de detalle
     val detailItem = MutableStateFlow<MediaItem?>(null)
 
-    // Estado para "Descubrir" (EMPIEZA VACÍO)
+    // Estado para "Descubrir"
     val discoverSearchQuery = MutableStateFlow("")
     val discoverFilter = MutableStateFlow(MediaFilter())
 
@@ -69,7 +70,7 @@ class MainViewModel(
     private val _discoverError = MutableStateFlow<String?>(null)
     val discoverError: StateFlow<String?> = _discoverError.asStateFlow()
 
-    // Estado para "Recomiéndame"
+    // Estado para "Recomiéndame" con Paginación
     val recommendPrompt = MutableStateFlow("")
     private val _recommendResult = MutableStateFlow<RecommendationOutcome?>(null)
     val recommendResult: StateFlow<RecommendationOutcome?> = _recommendResult.asStateFlow()
@@ -77,11 +78,43 @@ class MainViewModel(
     private val _recommendIsLoading = MutableStateFlow(false)
     val recommendIsLoading: StateFlow<Boolean> = _recommendIsLoading.asStateFlow()
 
+    private val _isRecommendLoadingMore = MutableStateFlow(false)
+    val isRecommendLoadingMore: StateFlow<Boolean> = _isRecommendLoadingMore.asStateFlow()
+
+    val recommendPage = MutableStateFlow(1)
+
+    // Sugerencias Destacadas TMDB - Múltiples Secciones
+    val tmdbFilterType = MutableStateFlow<MediaType?>(null)
+    val tmdbFilterPlatform = MutableStateFlow<String?>(null)
+    val tmdbFilterGenre = MutableStateFlow<String?>(null)
+
+    private val _trendingWeekly = MutableStateFlow<List<OnlineMediaResult>>(emptyList())
+    val trendingWeekly: StateFlow<List<OnlineMediaResult>> = _trendingWeekly.asStateFlow()
+
+    private val _topRatedTmdb = MutableStateFlow<List<OnlineMediaResult>>(emptyList())
+    val topRatedTmdb: StateFlow<List<OnlineMediaResult>> = _topRatedTmdb.asStateFlow()
+
+    private val _spanishFeatured = MutableStateFlow<List<OnlineMediaResult>>(emptyList())
+    val spanishFeatured: StateFlow<List<OnlineMediaResult>> = _spanishFeatured.asStateFlow()
+
+    private val _streamingSpain = MutableStateFlow<List<OnlineMediaResult>>(emptyList())
+    val streamingSpain: StateFlow<List<OnlineMediaResult>> = _streamingSpain.asStateFlow()
+
+    private val _genreCarousel = MutableStateFlow<List<OnlineMediaResult>>(emptyList())
+    val genreCarousel: StateFlow<List<OnlineMediaResult>> = _genreCarousel.asStateFlow()
+
+    private val _tmdbSuggestionsLoading = MutableStateFlow(false)
+    val tmdbSuggestionsLoading: StateFlow<Boolean> = _tmdbSuggestionsLoading.asStateFlow()
+
     // Mensajes de Copia de Seguridad
     private val _backupStatusMessage = MutableStateFlow<String?>(null)
     val backupStatusMessage: StateFlow<String?> = _backupStatusMessage.asStateFlow()
 
     private var discoverJob: Job? = null
+
+    init {
+        loadTmdbFeaturedSuggestions()
+    }
 
     // Lista filtrada y ordenada de "Mi lista"
     val filteredMyList: StateFlow<List<MediaItem>> = combine(
@@ -93,23 +126,19 @@ class MainViewModel(
     ) { items, query, filter, sort, counterStatus ->
         var list = items
 
-        // Filtro por contador rápido
         if (counterStatus != null) {
             list = list.filter { it.status == counterStatus }
         }
 
-        // Buscador por título (con normalización)
         if (query.isNotBlank()) {
             val target = normalizeText(query)
             list = list.filter { it.titleKey.contains(target) }
         }
 
-        // Filtros combinables
         if (filter.hasAnyFilter) {
             list = list.filter { filter.matches(it, includeStatus = (counterStatus == null)) }
         }
 
-        // Ordenación
         when (sort) {
             SortOption.ADDED_AT -> list.sortedByDescending { it.addedAt }
             SortOption.TITLE -> list.sortedBy { normalizeText(it.title) }
@@ -117,6 +146,30 @@ class MainViewModel(
             SortOption.RATING -> list.sortedByDescending { it.imdbRating ?: 0.0 }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun loadTmdbFeaturedSuggestions() {
+        viewModelScope.launch {
+            _tmdbSuggestionsLoading.value = true
+            val type = tmdbFilterType.value
+            val platform = tmdbFilterPlatform.value
+            val genre = tmdbFilterGenre.value
+
+            runCatching {
+                val trending = tmdbRecommendationService.getTrendingWeek(type)
+                val topRated = tmdbRecommendationService.getTopRated(type)
+                val spanish = tmdbRecommendationService.getSpanishFeatured(type)
+                val streaming = tmdbRecommendationService.getStreamingSpain(type, platform)
+                val genreList = if (genre != null) tmdbRecommendationService.getGenreCarousel(genre, type) else emptyList()
+
+                _trendingWeekly.value = trending
+                _topRatedTmdb.value = topRated
+                _spanishFeatured.value = spanish
+                _streamingSpain.value = streaming
+                _genreCarousel.value = genreList
+            }
+            _tmdbSuggestionsLoading.value = false
+        }
+    }
 
     fun updateStatus(item: MediaItem, newStatus: WatchStatus) {
         viewModelScope.launch {
@@ -195,7 +248,7 @@ class MainViewModel(
         }
 
         discoverJob = viewModelScope.launch {
-            delay(400) // Debounce
+            delay(400)
             performDiscoverSearch(newQuery)
         }
     }
@@ -225,45 +278,40 @@ class MainViewModel(
     fun performRecommend(prompt: String = recommendPrompt.value) {
         if (prompt.isBlank()) return
         recommendPrompt.value = prompt
+        recommendPage.value = 1
 
         viewModelScope.launch {
             _recommendIsLoading.value = true
-            val initialOutcome = RecommendationEngine.runRecommendation(prompt, mediaItems.value)
 
-            val updatedMatches = initialOutcome.matches.map { recItem ->
-                var item = recItem.mediaItem
-                if (item.posterUrl.isNullOrBlank()) {
-                    val resolved = repository.searchOnline(item.title).firstOrNull { !it.posterUrl.isNullOrBlank() }?.posterUrl
-                    if (!resolved.isNullOrBlank()) {
-                        item = item.copy(posterUrl = resolved)
-                    }
-                }
-                recItem.copy(mediaItem = item)
-            }
-
-            val outcome = initialOutcome.copy(matches = updatedMatches)
-
-            if (outcome.matches.isEmpty() && outcome.fallbackOnlineQuery != null) {
-                // Búsqueda online de apoyo si no hay candidatos locales
-                val onlineResults = repository.searchOnline(prompt)
-                val fallbackItems = onlineResults.take(4).map { res ->
-                    RecommendationItem(
-                        mediaItem = res.toMediaItem(WatchStatus.PENDIENTE),
-                        reason = "Búsqueda online de apoyo: plataformas en España: Sin datos.",
-                        isFromUserList = false,
-                        relevanceScore = 5.0
-                    )
-                }
-
-                _recommendResult.value = outcome.copy(
-                    matches = fallbackItems,
-                    failureSummary = (outcome.failureSummary ?: "No hay coincidencias locales.") + " (Hemos añadido sugerencias online de apoyo; plataformas en España: Sin datos)."
-                )
-            } else {
-                _recommendResult.value = outcome
-            }
+            val outcome = CinemetaJustWatchEngine.executeSearch(prompt, mediaItems.value, page = 1)
+            _recommendResult.value = outcome
 
             _recommendIsLoading.value = false
+        }
+    }
+
+    fun loadMoreRecommend() {
+        val currentOutcome = _recommendResult.value ?: return
+        if (_isRecommendLoadingMore.value || _recommendIsLoading.value) return
+
+        val nextPage = recommendPage.value + 1
+        recommendPage.value = nextPage
+
+        viewModelScope.launch {
+            _isRecommendLoadingMore.value = true
+
+            val nextOutcome = CinemetaJustWatchEngine.executeSearch(recommendPrompt.value, mediaItems.value, page = nextPage)
+            if (nextOutcome.matches.isNotEmpty()) {
+                val existingKeys = currentOutcome.matches.map { it.mediaItem.titleKey }.toSet()
+                val newUnique = nextOutcome.matches.filter { !existingKeys.contains(it.mediaItem.titleKey) }
+
+                _recommendResult.value = currentOutcome.copy(
+                    matches = currentOutcome.matches + newUnique,
+                    totalEvaluated = currentOutcome.totalEvaluated + nextOutcome.totalEvaluated
+                )
+            }
+
+            _isRecommendLoadingMore.value = false
         }
     }
 

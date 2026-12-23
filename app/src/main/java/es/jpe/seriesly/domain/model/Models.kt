@@ -34,7 +34,8 @@ enum class PlatformCategory(val label: String) {
     GRATIS("Gratis"),
     SUSCRIPCION("Suscripción"),
     ALQUILER("Alquiler"),
-    COMPRA("Compra");
+    COMPRA("Compra"),
+    CINE("Cine");
 
     companion object {
         fun fromRaw(raw: String): PlatformCategory {
@@ -65,6 +66,7 @@ enum class NoteType(val label: String) {
 data class MediaItem(
     val id: Long = 0L,
     val title: String,
+    val originalTitle: String? = null,
     val year: Int? = null,
     val type: MediaType = MediaType.MOVIE,
     val status: WatchStatus = WatchStatus.PENDIENTE,
@@ -79,7 +81,8 @@ data class MediaItem(
     val personalNotes: String = "",
     val themeTags: List<String> = emptyList(),
     val addedAt: Long = System.currentTimeMillis(),
-    val isSpanish: Boolean = false
+    val isSpanish: Boolean = false,
+    val imdbId: String? = null
 ) {
     val dedupKey: String
         get() = "${normalizeText(title)}|${year ?: 0}|${type.name}"
