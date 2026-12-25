@@ -164,15 +164,16 @@ object RecommendationEngine {
             residualText = residualText.replace(adultAnimationRegex, " ")
         }
 
-        // Extracción de obra de referencia (ej. "estilo Dark", "como Primer")
+        // Extracción de obra de referencia (ej. "estilo Dark", "como Primer", "parecidas a The Boys")
         var referenceTitle: String? = null
-        val refRegex = Regex("""(?:estilo|parecid[aa] a|como|similar a|al estilo de)\s+([a-z0-9\s]{3,25})""", RegexOption.IGNORE_CASE)
+        val refRegex = Regex("""(?:estilo|parecid[oas]{1,2}\s+a|como|similar a|al estilo de)\s+([a-z0-9\s]{2,30})(?=[,;.?!]|\s+pero\b|\s+que\b|$)""", RegexOption.IGNORE_CASE)
         val refMatch = refRegex.find(norm)
         if (refMatch != null) {
-            val refVal = refMatch.groupValues[1].trim()
+            val rawRef = refMatch.groupValues[1].trim()
+            val refVal = rawRef.replace(Regex("""^(the|el|la|los|las|un|una)\s+""", RegexOption.IGNORE_CASE), "").trim()
             if (refVal.isNotBlank() && !SPANISH_STOPWORDS.contains(refVal)) {
-                referenceTitle = refVal
-                chips.add("Estilo: $refVal")
+                referenceTitle = rawRef
+                chips.add("Estilo: $rawRef")
                 residualText = residualText.replace(refMatch.value, " ")
             }
         }

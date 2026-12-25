@@ -16,6 +16,11 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
+/**
+ * NOTA DE SEGURIDAD: La clave de API de TMDB expuesta anteriormente debe ser revocada
+ * desde la consola de desarrollador de TMDB. No se deben incluir claves privadas ni secretos
+ * en el APK o repositorio de cliente.
+ */
 class TmdbRecommendationService(
     private val apiKey: String = es.jpe.seriesly.BuildConfig.TMDB_API_KEY
 ) {

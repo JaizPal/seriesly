@@ -5,7 +5,7 @@ import es.jpe.seriesly.domain.model.PlatformCategory
 import es.jpe.seriesly.domain.model.PlatformEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -29,8 +29,6 @@ class JustWatchClient {
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .build()
-
-    private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     suspend fun getOffersForImdbId(
         titleQuery: String,
@@ -64,24 +62,24 @@ class JustWatchClient {
             }
         """.trimIndent()
 
-        val jsonBody = JSONObject().apply {
-            put("query", graphQlQuery)
-            put("variables", JSONObject().put("title", titleQuery))
-        }.toString()
+        val safeQuery = graphQlQuery.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+        val safeTitle = titleQuery.replace("\\", "\\\\").replace("\"", "\\\"")
+        val jsonBody = """{"query":"$safeQuery","variables":{"title":"$safeTitle"}}"""
 
         val request = Request.Builder()
             .url("https://apis.justwatch.com/graphql")
             .header("Origin", "https://www.justwatch.com")
             .header("Referer", "https://www.justwatch.com/")
             .header("User-Agent", USER_AGENT)
-            .post(jsonBody.toRequestBody(jsonMediaType))
+            .post(jsonBody.toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull()))
             .build()
 
         return@withContext runCatching {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use emptyList<PlatformEntry>()
-                val body = response.body?.string() ?: return@use emptyList<PlatformEntry>()
-                parseOffersForImdbIdJson(body, targetImdbId)
+                val bodyStr = runCatching { response.body?.string() }.getOrNull()
+                if (bodyStr.isNullOrBlank()) return@use emptyList<PlatformEntry>()
+                parseOffersForImdbIdJson(bodyStr, targetImdbId)
             }
         }.getOrDefault(emptyList())
     }
@@ -116,7 +114,7 @@ class JustWatchClient {
                   objectTypes: ${if (objectTypeStr != null) "[$objectTypeStr]" else "null"},
                   packages: $packagesJson,
                   genres: $genresJson,
-                  releaseYear: { min: ${minYear ?: "null"}, max: ${maxYear ?: "null"} }
+                  releaseYear: ${if (minYear != null || maxYear != null) "{ min: ${minYear ?: 1900}, max: ${maxYear ?: 2030} }" else "null"}
                 }
               ) {
                 edges {
@@ -148,23 +146,23 @@ class JustWatchClient {
             }
         """.trimIndent()
 
-        val jsonBody = JSONObject().apply {
-            put("query", graphQlQuery)
-        }.toString()
+        val safeQuery = graphQlQuery.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
+        val jsonBody = """{"query":"$safeQuery"}"""
 
         val request = Request.Builder()
             .url("https://apis.justwatch.com/graphql")
             .header("Origin", "https://www.justwatch.com")
             .header("Referer", "https://www.justwatch.com/")
             .header("User-Agent", USER_AGENT)
-            .post(jsonBody.toRequestBody(jsonMediaType))
+            .post(jsonBody.toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull()))
             .build()
 
         return@withContext runCatching {
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@use emptyList<JustWatchTitleOffer>()
-                val body = response.body?.string() ?: return@use emptyList<JustWatchTitleOffer>()
-                parsePopularPoolJson(body, minImdbScore, maxRuntimeMinutes)
+                val bodyStr = runCatching { response.body?.string() }.getOrNull()
+                if (bodyStr.isNullOrBlank()) return@use emptyList<JustWatchTitleOffer>()
+                parsePopularPoolJson(bodyStr, minImdbScore, maxRuntimeMinutes)
             }
         }.getOrDefault(emptyList())
     }
