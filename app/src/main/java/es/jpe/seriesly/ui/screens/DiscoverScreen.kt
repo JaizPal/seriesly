@@ -14,8 +14,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import es.jpe.seriesly.ui.components.LoadingIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -35,6 +36,8 @@ import es.jpe.seriesly.ui.components.SingleClearTextField
 import es.jpe.seriesly.ui.theme.SerieslyTypography
 import es.jpe.seriesly.ui.viewmodel.MainViewModel
 
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun DiscoverScreen(
     viewModel: MainViewModel,
@@ -122,7 +125,9 @@ fun DiscoverScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                LoadingIndicator(color = colorScheme.primary)
+                                LoadingIndicator(
+                                    color = colorScheme.primary
+                                )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
                                     text = "Cargando resultados...",

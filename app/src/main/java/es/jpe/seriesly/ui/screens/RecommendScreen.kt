@@ -34,11 +34,12 @@ import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import es.jpe.seriesly.ui.components.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -74,7 +75,10 @@ import es.jpe.seriesly.ui.theme.SerieslyTypography
 import es.jpe.seriesly.ui.viewmodel.MainViewModel
 import es.jpe.seriesly.util.formatRating
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(
+    ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class
+)
 @Composable
 fun RecommendScreen(
     viewModel: MainViewModel,
@@ -270,7 +274,9 @@ fun RecommendScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    LoadingIndicator(color = colorScheme.primary)
+                                    LoadingIndicator(
+                                        color = colorScheme.primary
+                                    )
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Text(
                                         text = "Buscando recomendaciones...",
@@ -428,7 +434,6 @@ fun RecommendScreen(
                                     if (isLoadingMore) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
                                             LoadingIndicator(
-                                                size = 20.dp,
                                                 color = colorScheme.primary
                                             )
                                             Spacer(modifier = Modifier.width(10.dp))
@@ -568,7 +573,9 @@ fun RecommendScreen(
                                     .padding(40.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                LoadingIndicator(color = colorScheme.primary)
+                                LoadingIndicator(
+                                    color = colorScheme.primary
+                                )
                             }
                         }
                     } else if (trendingWeekly.isEmpty() && spanishFeatured.isEmpty() && streamingSpain.isEmpty() && topRatedTmdb.isEmpty()) {

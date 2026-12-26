@@ -8,7 +8,7 @@ plugins {
 
 android {
     namespace = "es.jpe.seriesly"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "es.jpe.seriesly"
@@ -55,6 +55,7 @@ android {
         compose = true
         buildConfig = true
     }
+    compileSdkMinor = 0
 }
 
 dependencies {
@@ -69,6 +70,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.material3)
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
