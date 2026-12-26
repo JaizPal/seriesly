@@ -65,6 +65,36 @@ class GeminiAiClientTest {
     }
 
     @Test
+    fun parseAiCandidatesJson_truncatedJsonArray_repairsAndParsesCompletedItems() {
+        val truncatedJson = """
+            [
+              {
+                "title": "BoJack Horseman",
+                "titleEs": "BoJack Horseman",
+                "year": 2014,
+                "type": "SERIES",
+                "reason": "Una mirada satírica a la depresión"
+              },
+              {
+                "title": "Rick and Morty",
+                "titleEs": "Rick y Morty",
+                "year": 2013,
+                "type": "SERIES",
+                "reason": "Aventuras interdimensionales"
+              },
+              {
+                "title": "Harley Quinn",
+                "titleEs": "Harley Quinn",
+        """.trimIndent()
+
+        val result = GeminiAiClient.parseAiCandidatesJson(truncatedJson)
+
+        assertEquals(2, result.size)
+        assertEquals("BoJack Horseman", result[0].title)
+        assertEquals("Rick and Morty", result[1].title)
+    }
+
+    @Test
     fun parseAiCandidatesJson_malformedString_returnsEmptyList() {
         val invalidJson = "This is not json"
         val result = GeminiAiClient.parseAiCandidatesJson(invalidJson)

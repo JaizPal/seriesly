@@ -55,6 +55,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -96,6 +98,9 @@ fun RecommendScreen(
     val tmdbType by viewModel.tmdbFilterType.collectAsState()
     val tmdbPlatform by viewModel.tmdbFilterPlatform.collectAsState()
     val tmdbGenre by viewModel.tmdbFilterGenre.collectAsState()
+
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
 
     var selectedTab by remember { mutableIntStateOf(0) }
     val lazyListState = rememberLazyListState()
@@ -193,13 +198,21 @@ fun RecommendScreen(
                                 value = prompt,
                                 onValueChange = { viewModel.recommendPrompt.value = it },
                                 placeholder = "Ej. Series españolas o películas estilo Dark...",
-                                onSearch = { viewModel.performRecommend() }
+                                onSearch = {
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus()
+                                    viewModel.performRecommend()
+                                }
                             )
 
                             Spacer(modifier = Modifier.height(10.dp))
 
                             Button(
-                                onClick = { viewModel.performRecommend() },
+                                onClick = {
+                                    keyboardController?.hide()
+                                    focusManager.clearFocus()
+                                    viewModel.performRecommend()
+                                },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null)
@@ -230,7 +243,11 @@ fun RecommendScreen(
                                                 color = colorScheme.outlineVariant.copy(alpha = 0.4f),
                                                 shape = CircleShape
                                             )
-                                            .clickable { viewModel.performRecommend(textPrompt) }
+                                            .clickable {
+                                                keyboardController?.hide()
+                                                focusManager.clearFocus()
+                                                viewModel.performRecommend(textPrompt)
+                                            }
                                             .padding(horizontal = 10.dp, vertical = 6.dp)
                                     ) {
                                         Text(
@@ -550,6 +567,39 @@ fun RecommendScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 CircularProgressIndicator(color = colorScheme.primary)
+                            }
+                        }
+                    } else if (trendingWeekly.isEmpty() && spanishFeatured.isEmpty() && streamingSpain.isEmpty() && topRatedTmdb.isEmpty()) {
+                        item {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(48.dp),
+                                    tint = colorScheme.onSurfaceVariant
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = "No se pudieron obtener sugerencias de TMDB.",
+                                    style = SerieslyTypography.bodyMedium,
+                                    color = colorScheme.onSurfaceVariant,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                OutlinedButton(onClick = { viewModel.loadTmdbFeaturedSuggestions() }) {
+                                    Icon(
+                                        Icons.Default.Refresh,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Reintentar")
+                                }
                             }
                         }
                     } else {

@@ -20,8 +20,8 @@ class GeminiAiClient(
 ) : AiRecommendationProvider {
 
     private val client = OkHttpClient.Builder()
-        .connectTimeout(4, TimeUnit.SECONDS)
-        .readTimeout(6, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
         .build()
 
     override suspend fun getRecommendations(
@@ -62,10 +62,29 @@ class GeminiAiClient(
             val fullText = "$systemInstruction\n\n$userMessage"
             val safeText = fullText.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r")
 
-            val jsonString = """{"contents":[{"role":"user","parts":[{"text":"$safeText"}]}]}"""
+            val jsonString = """
+                {
+                  "contents": [
+                    {
+                      "role": "user",
+                      "parts": [{"text": "$safeText"}]
+                    }
+                  ],
+                  "generationConfig": {
+                    "responseMimeType": "application/json",
+                    "maxOutputTokens": 2048,
+                    "temperature": 0.7
+                  }
+                }
+            """.trimIndent().replace("\n", " ").replace("\r", " ")
+
             val body = jsonString.toRequestBody("application/json; charset=utf-8".toMediaType())
 
-            val modelsToTry = listOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash")
+            val modelsToTry = listOf(
+                "gemini-3.5-flash-lite",
+                "gemini-3.8-flash",
+                "gemini-2.5-flash-lite"
+            )
             var lastErrorMessage = ""
 
             for (model in modelsToTry) {
@@ -129,10 +148,15 @@ class GeminiAiClient(
                     lastErrorMessage = "Gemini API error HTTP $respCode: $respStr"
                     AiLog.w("Error HTTP $respCode con modelo $model (intento $attempt): $respStr")
 
-                    if ((respCode == 503 || respCode == 429 || respCode == 504) && attempt < 2) {
-                        AiLog.d("Reintentando modelo $model tras HTTP $respCode en 400ms...")
-                        kotlinx.coroutines.delay(400L)
+                    // Si es 503 (UNAVAILABLE), 429 (TOO_MANY_REQUESTS) o error de servidor (500, 502, 504), reintentar máximo 1 vez
+                    val isTransientError =
+                        respCode == 503 || respCode == 429 || respCode == 500 || respCode == 502 || respCode == 504
+                    if (isTransientError && attempt < 2) {
+                        val waitMs = 400L
+                        AiLog.d("Reintentando modelo $model tras HTTP $respCode en ${waitMs}ms (intento ${attempt + 1})...")
+                        kotlinx.coroutines.delay(waitMs)
                     } else {
+                        // Si falla 2 veces o es 404 u otro error no recuperable, pasar inmediatamente al siguiente modelo
                         break
                     }
                 }
@@ -156,18 +180,26 @@ class GeminiAiClient(
 
             val array = try {
                 JSONArray(cleanJson)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 val start = cleanJson.indexOf('[')
-                val end = cleanJson.lastIndexOf(']')
-                if (start >= 0 && end > start) {
-                    try {
-                        JSONArray(cleanJson.substring(start, end + 1))
-                    } catch (ex: Exception) {
-                        return emptyList()
-                    }
-                } else {
-                    return emptyList()
+                if (start < 0) return emptyList()
+                val content = cleanJson.substring(start)
+
+                var parsedArray: JSONArray? = null
+                val lastBrace = content.lastIndexOf('}')
+                if (lastBrace > 0) {
+                    val candidateFix = content.substring(0, lastBrace + 1) + "]"
+                    runCatching { parsedArray = JSONArray(candidateFix) }
                 }
+
+                if (parsedArray == null) {
+                    val end = cleanJson.lastIndexOf(']')
+                    if (end > start) {
+                        runCatching { parsedArray = JSONArray(cleanJson.substring(start, end + 1)) }
+                    }
+                }
+
+                parsedArray ?: return emptyList()
             }
 
             val result = mutableListOf<AiCandidate>()

@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -47,6 +49,8 @@ fun SingleClearTextField(
     }
 ) {
     val colorScheme = MaterialTheme.colorScheme
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
 
     Box(
         modifier = modifier
@@ -96,8 +100,16 @@ fun SingleClearTextField(
                         imeAction = if (onSearch != null) ImeAction.Search else ImeAction.Done
                     ),
                     keyboardActions = KeyboardActions(
-                        onSearch = { onSearch?.invoke() },
-                        onDone = { onSearch?.invoke() }
+                        onSearch = {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            onSearch?.invoke()
+                        },
+                        onDone = {
+                            keyboardController?.hide()
+                            focusManager.clearFocus()
+                            onSearch?.invoke()
+                        }
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )

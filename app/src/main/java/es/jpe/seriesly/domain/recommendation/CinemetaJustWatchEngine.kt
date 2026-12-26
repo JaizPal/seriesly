@@ -135,14 +135,19 @@ object CinemetaJustWatchEngine {
         // PASO A. VÍA IA DE RECOMENDACIÓN TEMÁTICA
         val shouldRunAi = isThematic || !isVerifiedPoolUseful
         if (shouldRunAi) {
-            val candidateCount = if (isVerifiedPoolUseful) 8 else 10
-            AiLog.d("Vía IA activa. Pidiendo $candidateCount candidatos a aiProvider...")
-            val aiResult = withTimeoutOrNull(12000L) {
-                aiProvider.getRecommendations(rawPrompt, constraints, candidateCount)
+            val candidateCount = if (isVerifiedPoolUseful) 12 else 15
+            val effectivePrompt = if (page > 1) {
+                "$rawPrompt (página $page: sugiere $candidateCount recomendaciones adicionales, variadas y diferentes a las anteriores)"
+            } else {
+                rawPrompt
+            }
+            AiLog.d("Vía IA activa (página $page). Pidiendo $candidateCount candidatos a aiProvider...")
+            val aiResult = withTimeoutOrNull(20000L) {
+                aiProvider.getRecommendations(effectivePrompt, constraints, candidateCount)
             }
 
             if (aiResult == null || aiResult.isFailure) {
-                val errReason = aiResult?.exceptionOrNull()?.message ?: "Timeout de 12s superado"
+                val errReason = aiResult?.exceptionOrNull()?.message ?: "Timeout de 20s superado"
                 AiLog.e("Resultado de IA fallido o nulo: $errReason")
                 aiNotice = "La IA de recomendaciones no está disponible en este momento. Se muestran alternativas según tus filtros mecánicos."
             } else {
@@ -477,7 +482,7 @@ object CinemetaJustWatchEngine {
             }
         }
 
-        val finalResults = mergedList.values.take(10).toList()
+        val finalResults = mergedList.values.take(20).toList()
 
         val totalEvaluated = finalResults.size + discardedCount
         val interpretationText = buildInterpretationText(constraints)

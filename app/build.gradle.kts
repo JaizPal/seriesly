@@ -25,8 +25,10 @@ android {
             localPropsFile.inputStream().use { stream -> localProps.load(stream) }
         }
         val geminiKey = localProps.getProperty("GEMINI_API_KEY") ?: System.getenv("GEMINI_API_KEY") ?: ""
+        val tmdbKey = localProps.getProperty("TMDB_API_KEY") ?: System.getenv("TMDB_API_KEY")
+        ?: "07392512b2a92ab249f8b8692814ac1d"
 
-        buildConfigField("String", "TMDB_API_KEY", "\"\"")
+        buildConfigField("String", "TMDB_API_KEY", "\"$tmdbKey\"")
         buildConfigField("String", "GEMINI_API_KEY", "\"$geminiKey\"")
     }
 
