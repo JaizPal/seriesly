@@ -164,6 +164,8 @@ fun SerieslyMainApp(viewModel: MainViewModel) {
                 }
             }
 
+            val isRefreshingPlatforms by viewModel.isRefreshingPlatforms.collectAsState()
+
             // Ficha de detalle modal
             detailItem?.let { item ->
                 MediaDetailSheet(
@@ -183,7 +185,9 @@ fun SerieslyMainApp(viewModel: MainViewModel) {
                         }
                     },
                     onDeleteItem = { id -> viewModel.deleteMediaItem(id) },
-                    onDismiss = { viewModel.detailItem.value = null }
+                    onDismiss = { viewModel.detailItem.value = null },
+                    onRefreshPlatforms = { viewModel.refreshPlatformsForMediaItem(item) },
+                    isRefreshingPlatforms = isRefreshingPlatforms
                 )
             }
         }

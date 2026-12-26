@@ -23,6 +23,9 @@ interface MediaItemDao {
     @Query("SELECT * FROM media_items WHERE posterUrl IS NULL OR posterUrl = ''")
     suspend fun getItemsWithoutPoster(): List<MediaItemEntity>
 
+    @Query("SELECT * FROM media_items WHERE platformsJson IS NULL OR platformsJson = '[]' OR platformsJson = ''")
+    suspend fun getItemsWithoutPlatforms(): List<MediaItemEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(item: MediaItemEntity): Long
 
@@ -37,6 +40,9 @@ interface MediaItemDao {
 
     @Query("UPDATE media_items SET posterUrl = :posterUrl WHERE id = :id")
     suspend fun updatePosterUrl(id: Long, posterUrl: String)
+
+    @Query("UPDATE media_items SET platformsJson = :platformsJson, platformsCheckedDate = :checkedDate WHERE id = :id")
+    suspend fun updatePlatforms(id: Long, platformsJson: String, checkedDate: String)
 
     @Delete
     suspend fun delete(item: MediaItemEntity)

@@ -49,12 +49,26 @@ class MediaRepository(
     suspend fun addMediaItem(item: MediaItem): Long {
         val entity = MediaItemEntity.fromDomain(item)
         val newId = mediaItemDao.insert(entity)
-        if (item.posterUrl.isNullOrBlank()) {
-            // Intentar buscar póster en segundo plano para este título
-            repositoryScope.launch {
+        repositoryScope.launch {
+            if (item.posterUrl.isNullOrBlank()) {
                 val poster = onlineMediaService.resolvePosterForTitle(item.title, item.year, item.type)
                 if (!poster.isNullOrBlank()) {
                     mediaItemDao.updatePosterUrl(newId, poster)
+                }
+            }
+            if (item.platforms.isEmpty()) {
+                val resolvedPlatforms = onlineMediaService.resolvePlatformsForTitle(
+                    title = item.title,
+                    year = item.year,
+                    imdbId = item.imdbId,
+                    type = item.type
+                )
+                if (resolvedPlatforms.isNotEmpty()) {
+                    val dateStr =
+                        java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+                            .format(java.util.Date())
+                    val jsonStr = serializePlatformsToJson(resolvedPlatforms)
+                    mediaItemDao.updatePlatforms(newId, jsonStr, dateStr)
                 }
             }
         }
@@ -122,6 +136,67 @@ class MediaRepository(
                 }
             }
         }
+    }
+
+    /**
+     * Resuelve las plataformas faltantes en segundo plano con concurrencia máxima de 3 peticiones.
+     */
+    fun resolveMissingPlatformsInBackground() {
+        repositoryScope.launch {
+            kotlinx.coroutines.delay(1500)
+            val itemsWithoutPlatforms = mediaItemDao.getItemsWithoutPlatforms()
+            if (itemsWithoutPlatforms.isEmpty()) return@launch
+
+            val semaphore = Semaphore(3)
+            itemsWithoutPlatforms.forEach { entity ->
+                launch {
+                    semaphore.withPermit {
+                        val domain = entity.toDomain()
+                        val platforms = onlineMediaService.resolvePlatformsForTitle(
+                            title = domain.title,
+                            year = domain.year,
+                            imdbId = domain.imdbId,
+                            type = domain.type
+                        )
+                        if (platforms.isNotEmpty()) {
+                            val dateStr = java.text.SimpleDateFormat(
+                                "yyyy-MM-dd",
+                                java.util.Locale.getDefault()
+                            ).format(java.util.Date())
+                            val jsonStr = serializePlatformsToJson(platforms)
+                            mediaItemDao.updatePlatforms(entity.id, jsonStr, dateStr)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun fetchPlatformsForMediaItem(item: MediaItem): List<es.jpe.seriesly.domain.model.PlatformEntry> {
+        val platforms = onlineMediaService.resolvePlatformsForTitle(
+            title = item.title,
+            year = item.year,
+            imdbId = item.imdbId,
+            type = item.type
+        )
+        if (platforms.isNotEmpty() && item.id != 0L) {
+            val dateStr = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+                .format(java.util.Date())
+            val jsonStr = serializePlatformsToJson(platforms)
+            mediaItemDao.updatePlatforms(item.id, jsonStr, dateStr)
+        }
+        return platforms
+    }
+
+    private fun serializePlatformsToJson(platforms: List<es.jpe.seriesly.domain.model.PlatformEntry>): String {
+        val array = JSONArray()
+        platforms.forEach { p ->
+            val obj = JSONObject()
+            obj.put("name", p.name)
+            obj.put("category", p.category.name)
+            array.put(obj)
+        }
+        return array.toString()
     }
 
     suspend fun exportBackupJson(): String {

@@ -110,10 +110,15 @@ class MainViewModel(
     private val _backupStatusMessage = MutableStateFlow<String?>(null)
     val backupStatusMessage: StateFlow<String?> = _backupStatusMessage.asStateFlow()
 
+    private val _isRefreshingPlatforms = MutableStateFlow(false)
+    val isRefreshingPlatforms: StateFlow<Boolean> = _isRefreshingPlatforms.asStateFlow()
+
     private var discoverJob: Job? = null
 
     init {
         loadTmdbFeaturedSuggestions()
+        repository.resolveMissingPostersInBackground()
+        repository.resolveMissingPlatformsInBackground()
     }
 
     // Lista filtrada y ordenada de "Mi lista"
@@ -194,6 +199,26 @@ class MainViewModel(
             if (detailItem.value?.id == item.id) {
                 detailItem.value = item
             }
+        }
+    }
+
+    fun refreshPlatformsForMediaItem(item: MediaItem) {
+        viewModelScope.launch {
+            _isRefreshingPlatforms.value = true
+            val updatedPlatforms = repository.fetchPlatformsForMediaItem(item)
+            if (updatedPlatforms.isNotEmpty()) {
+                val dateStr =
+                    java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.getDefault())
+                        .format(java.util.Date())
+                val updatedItem = item.copy(
+                    platforms = updatedPlatforms,
+                    platformsCheckedDate = dateStr
+                )
+                if (detailItem.value?.id == item.id || (detailItem.value != null && detailItem.value?.titleKey == item.titleKey)) {
+                    detailItem.value = updatedItem
+                }
+            }
+            _isRefreshingPlatforms.value = false
         }
     }
 

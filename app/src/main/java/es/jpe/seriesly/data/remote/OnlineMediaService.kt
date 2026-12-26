@@ -2,6 +2,7 @@ package es.jpe.seriesly.data.remote
 
 import es.jpe.seriesly.domain.model.MediaType
 import es.jpe.seriesly.domain.model.OnlineMediaResult
+import es.jpe.seriesly.domain.model.PlatformEntry
 import es.jpe.seriesly.util.firstAlphanumericChar
 import es.jpe.seriesly.util.normalizeText
 import es.jpe.seriesly.util.resolveSearchAliases
@@ -18,7 +19,8 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
 class OnlineMediaService(
-    private val tmdbProvider: TmdbMetadataProvider = TmdbMetadataProvider()
+    private val tmdbProvider: TmdbMetadataProvider = TmdbMetadataProvider(),
+    private val platformResolver: PlatformResolver = PlatformResolver(tmdbProvider = tmdbProvider)
 ) {
 
     private val client = OkHttpClient.Builder()
@@ -118,6 +120,20 @@ class OnlineMediaService(
             posterCache[cacheKey] = foundPoster
         }
         return@withContext foundPoster
+    }
+
+    suspend fun resolvePlatformsForTitle(
+        title: String,
+        year: Int? = null,
+        imdbId: String? = null,
+        type: MediaType = MediaType.MOVIE
+    ): List<PlatformEntry> = withContext(Dispatchers.IO) {
+        platformResolver.resolvePlatforms(
+            title = title,
+            year = year,
+            imdbId = imdbId,
+            type = type
+        )
     }
 
     private fun fetchImdbSuggestions(query: String): List<OnlineMediaResult> {

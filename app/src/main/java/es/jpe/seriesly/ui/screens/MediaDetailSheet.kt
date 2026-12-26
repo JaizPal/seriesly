@@ -23,10 +23,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +42,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,7 +74,9 @@ fun MediaDetailSheet(
     onStatusChange: (WatchStatus) -> Unit,
     onUpdateItem: (MediaItem) -> Unit,
     onDeleteItem: (Long) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onRefreshPlatforms: (() -> Unit)? = null,
+    isRefreshingPlatforms: Boolean = false
 ) {
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showEditDetailsDialog by remember { mutableStateOf(false) }
@@ -84,6 +89,12 @@ fun MediaDetailSheet(
     val extended = SerieslyThemeDefaults.extendedColors
     val isSaved = (item.id != 0L)
     val activeStatus = if (isSaved) item.status else null
+
+    LaunchedEffect(item.id, item.title) {
+        if (item.platforms.isEmpty() && onRefreshPlatforms != null && !isRefreshingPlatforms) {
+            onRefreshPlatforms()
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -102,7 +113,9 @@ fun MediaDetailSheet(
             ) {
                 BlurredPosterCard(
                     posterUrl = item.posterUrl,
-                    modifier = Modifier.fillMaxWidth().height(230.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(230.dp),
                     shape = androidx.compose.ui.graphics.RectangleShape,
                     veilAlpha = 0.70f
                 ) {
@@ -124,7 +137,9 @@ fun MediaDetailSheet(
                                 title = item.title,
                                 year = item.year,
                                 type = item.type,
-                                modifier = Modifier.fillMaxWidth().height(160.dp)
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
                             )
                         }
 
@@ -380,12 +395,34 @@ fun MediaDetailSheet(
                             )
                         }
 
-                        IconButton(onClick = { showEditPlatformsDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = "Editar plataformas",
-                                tint = colorScheme.primary
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (onRefreshPlatforms != null) {
+                                if (isRefreshingPlatforms) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier
+                                            .padding(horizontal = 8.dp)
+                                            .size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = colorScheme.primary
+                                    )
+                                } else {
+                                    IconButton(onClick = onRefreshPlatforms) {
+                                        Icon(
+                                            imageVector = Icons.Default.Refresh,
+                                            contentDescription = "Buscar o actualizar plataformas",
+                                            tint = colorScheme.primary
+                                        )
+                                    }
+                                }
+                            }
+
+                            IconButton(onClick = { showEditPlatformsDialog = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.Edit,
+                                    contentDescription = "Editar plataformas",
+                                    tint = colorScheme.primary
+                                )
+                            }
                         }
                     }
 
