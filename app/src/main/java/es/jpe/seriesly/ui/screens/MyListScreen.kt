@@ -69,7 +69,6 @@ import es.jpe.seriesly.domain.model.WatchStatus
 import es.jpe.seriesly.ui.components.FeaturedCarousel
 import es.jpe.seriesly.ui.components.FilterBarRow
 import es.jpe.seriesly.ui.components.MediaItemCard
-import es.jpe.seriesly.ui.components.ScrollProgressTopBar
 import es.jpe.seriesly.ui.components.SingleClearTextField
 import es.jpe.seriesly.ui.theme.SerieslyThemeDefaults
 import es.jpe.seriesly.ui.theme.SerieslyTypography
@@ -90,6 +89,7 @@ fun MyListScreen(
     val sortOption by viewModel.myListSortOption.collectAsState()
     val selectedCounter by viewModel.selectedCounterStatus.collectAsState()
     val showAddDialogState by viewModel.showAddMediaDialog.collectAsState()
+    val platformsCache by viewModel.platformsCache.collectAsState()
 
     var showAddNoteDialog by remember { mutableStateOf(false) }
     var editingNote by remember { mutableStateOf<SideNote?>(null) }
@@ -128,7 +128,7 @@ fun MyListScreen(
                         SingleClearTextField(
                             value = searchQuery,
                             onValueChange = { viewModel.myListSearchQuery.value = it },
-                            placeholder = "Buscar en mi lista por título..."
+                            placeholder = "Buscar por título..."
                         )
                     }
                 }
@@ -187,7 +187,8 @@ fun MyListScreen(
                     FeaturedCarousel(
                         items = allItems,
                         onStatusSelected = { item, newStatus -> viewModel.updateStatus(item, newStatus) },
-                        onItemClick = onItemClick
+                        onItemClick = onItemClick,
+                        cachedPlatformsMap = platformsCache
                     )
                 }
 
@@ -245,6 +246,7 @@ fun MyListScreen(
                             MediaItemCard(
                                 item = item,
                                 inListStatus = item.status,
+                                cachedPlatforms = platformsCache[item.dedupKey] ?: emptyList(),
                                 onStatusSelected = { newStatus -> viewModel.updateStatus(item, newStatus) },
                                 onClick = { onItemClick(item) }
                             )
@@ -285,7 +287,7 @@ fun MyListScreen(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "Apuntes aparte",
+                                        text = "Notas personales",
                                         style = SerieslyTypography.titleLarge,
                                         color = colorScheme.onSurface
                                     )
@@ -324,7 +326,7 @@ fun MyListScreen(
                                 ) {
                                     if (sideNotes.isEmpty()) {
                                         Text(
-                                            text = "No tienes apuntes guardados. ¡Añade ideas de libros, temas u otros recordatorios!",
+                                            text = "No hay notas guardadas. Puedes añadir recordatorios o referencias personales.",
                                             style = SerieslyTypography.bodyMedium,
                                             color = colorScheme.onSurfaceVariant
                                         )
@@ -343,12 +345,6 @@ fun MyListScreen(
                     }
                 }
             }
-
-            // Barra superior fina de progreso de scroll
-            ScrollProgressTopBar(
-                lazyListState = lazyListState,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
         }
     }
 
@@ -528,7 +524,7 @@ private fun AddMediaDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(text = "Añadir nueva obra", style = SerieslyTypography.titleLarge) },
+        title = { Text(text = "Añadir nuevo título", style = SerieslyTypography.titleLarge) },
         text = {
             Column(
                 modifier = Modifier
@@ -678,7 +674,7 @@ private fun AddEditSideNoteDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                text = if (note == null) "Añadir apunte aparte" else "Editar apunte aparte",
+                text = if (note == null) "Añadir nota personal" else "Editar nota personal",
                 style = SerieslyTypography.titleLarge
             )
         },

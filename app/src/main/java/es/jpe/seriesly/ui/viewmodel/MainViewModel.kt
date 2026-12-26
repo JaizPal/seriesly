@@ -113,12 +113,27 @@ class MainViewModel(
     private val _isRefreshingPlatforms = MutableStateFlow(false)
     val isRefreshingPlatforms: StateFlow<Boolean> = _isRefreshingPlatforms.asStateFlow()
 
+    private val _platformsCache =
+        MutableStateFlow<Map<String, List<es.jpe.seriesly.domain.model.PlatformEntry>>>(emptyMap())
+    val platformsCache: StateFlow<Map<String, List<es.jpe.seriesly.domain.model.PlatformEntry>>> =
+        _platformsCache.asStateFlow()
+
     private var discoverJob: Job? = null
 
     init {
         loadTmdbFeaturedSuggestions()
         repository.resolveMissingPostersInBackground()
         repository.resolveMissingPlatformsInBackground()
+
+        viewModelScope.launch {
+            repository.allMediaItemsFlow.collect { items ->
+                val newEntries = items.filter { it.platforms.isNotEmpty() }
+                    .associate { it.dedupKey to it.platforms }
+                if (newEntries.isNotEmpty()) {
+                    _platformsCache.value = _platformsCache.value + newEntries
+                }
+            }
+        }
     }
 
     // Lista filtrada y ordenada de "Mi lista"

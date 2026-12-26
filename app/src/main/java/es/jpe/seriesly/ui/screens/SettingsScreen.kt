@@ -55,7 +55,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import es.jpe.seriesly.domain.model.AppearanceMode
 import es.jpe.seriesly.domain.model.ThemePaletteId
-import es.jpe.seriesly.ui.components.ScrollProgressTopBar
 import es.jpe.seriesly.ui.theme.ALL_PALETTES
 import es.jpe.seriesly.ui.theme.SerieslyTypography
 import es.jpe.seriesly.ui.viewmodel.MainViewModel
@@ -125,7 +124,7 @@ fun SettingsScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Ajustes y Personalización",
+                                text = "Ajustes y personalización",
                                 style = SerieslyTypography.headlineMedium,
                                 color = colorScheme.onSurface
                             )
@@ -152,7 +151,7 @@ fun SettingsScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Paleta de colores (9 paletas)",
+                                text = "Paleta de colores",
                                 style = SerieslyTypography.titleLarge,
                                 color = colorScheme.onSurface
                             )
@@ -161,7 +160,7 @@ fun SettingsScreen(
                         Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
-                            text = "Elige la estética visual. Todos los colores de botones de estado e indicadores se derivan de la paleta activa.",
+                            text = "Selecciona la paleta de colores de la interfaz. La gama de colores se aplicará a todos los componentes.",
                             style = SerieslyTypography.bodyMedium,
                             color = colorScheme.onSurfaceVariant
                         )
@@ -184,7 +183,9 @@ fun SettingsScreen(
                                         .clip(MaterialTheme.shapes.medium)
                                         .border(
                                             width = if (isSelected) 2.dp else 1.dp,
-                                            color = if (isSelected) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.3f),
+                                            color = if (isSelected) colorScheme.primary else colorScheme.outlineVariant.copy(
+                                                alpha = 0.3f
+                                            ),
                                             shape = MaterialTheme.shapes.medium
                                         )
                                         .clickable { viewModel.setPaletteId(paletteId) }
@@ -258,9 +259,18 @@ fun SettingsScreen(
                                         // Muestra de swatches de color
                                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                             val scheme = palette.darkScheme
-                                            Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(scheme.primary))
-                                            Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(scheme.secondary))
-                                            Box(modifier = Modifier.size(22.dp).clip(CircleShape).background(scheme.tertiary))
+                                            Box(modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(scheme.primary))
+                                            Box(modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(scheme.secondary))
+                                            Box(modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(scheme.tertiary))
                                         }
                                     }
                                 }
@@ -302,7 +312,7 @@ fun SettingsScreen(
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
-                                text = "Copia de seguridad local",
+                                text = "Copia de seguridad",
                                 style = SerieslyTypography.titleLarge,
                                 color = colorScheme.onSurface
                             )
@@ -310,7 +320,7 @@ fun SettingsScreen(
                             Spacer(modifier = Modifier.height(4.dp))
 
                             Text(
-                                text = "Exporta o importa toda tu lista, notas personales, valoraciones, plataformas editadas, apuntes aparte y preferencias en formato JSON.",
+                                text = "Exporta o importa tu lista de títulos, notas personales y preferencias en un archivo JSON.",
                                 style = SerieslyTypography.bodyMedium,
                                 color = colorScheme.onSurfaceVariant
                             )
@@ -365,13 +375,13 @@ fun SettingsScreen(
 
                             Column {
                                 Text(
-                                    text = "100 % Privada y Local",
+                                    text = "Almacenamiento local y privado",
                                     style = SerieslyTypography.titleMedium,
                                     color = colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Sin registro, sin publicidad, sin compras y sin claves de API de pago. Todos tus datos permanecen de forma segura en tu dispositivo.",
+                                    text = "Tus datos se guardan de forma local y privada en este dispositivo.",
                                     style = SerieslyTypography.bodySmall,
                                     color = colorScheme.onSurfaceVariant
                                 )
@@ -384,11 +394,6 @@ fun SettingsScreen(
                     Spacer(modifier = Modifier.height(30.dp))
                 }
             }
-
-            ScrollProgressTopBar(
-                lazyListState = lazyListState,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
         }
     }
 }

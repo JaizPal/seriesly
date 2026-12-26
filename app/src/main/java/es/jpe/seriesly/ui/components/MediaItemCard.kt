@@ -43,7 +43,8 @@ fun MediaItemCard(
     onStatusSelected: (WatchStatus) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    inListStatus: WatchStatus? = null
+    inListStatus: WatchStatus? = null,
+    cachedPlatforms: List<es.jpe.seriesly.domain.model.PlatformEntry> = emptyList()
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val extended = SerieslyThemeDefaults.extendedColors
@@ -77,7 +78,9 @@ fun MediaItemCard(
                         title = item.title,
                         year = item.year,
                         type = item.type,
-                        modifier = Modifier.fillMaxWidth().height(102.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(102.dp)
                     )
                 }
 
@@ -182,6 +185,13 @@ fun MediaItemCard(
                     Spacer(modifier = Modifier.height(2.dp))
 
                     // Plataformas disponibles siempre visibles
+                    val activePlatforms = item.platforms.ifEmpty { cachedPlatforms }
+                    val displaySummary = if (activePlatforms.isNotEmpty()) {
+                        activePlatforms.joinToString(", ") { it.name }
+                    } else {
+                        "Sin datos"
+                    }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -191,9 +201,11 @@ fun MediaItemCard(
                             color = colorScheme.primary
                         )
                         Text(
-                            text = item.platformsSummary,
+                            text = displaySummary,
                             style = SerieslyTypography.bodySmall.copy(fontSize = 11.sp),
-                            color = if (item.platforms.isNotEmpty()) colorScheme.onSurface else colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                            color = if (activePlatforms.isNotEmpty()) colorScheme.onSurface else colorScheme.onSurfaceVariant.copy(
+                                alpha = 0.75f
+                            ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

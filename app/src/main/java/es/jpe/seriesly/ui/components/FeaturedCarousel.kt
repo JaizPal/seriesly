@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import es.jpe.seriesly.domain.model.MediaItem
+import es.jpe.seriesly.domain.model.PlatformEntry
 import es.jpe.seriesly.domain.model.WatchStatus
 import es.jpe.seriesly.ui.theme.SerieslyThemeDefaults
 import es.jpe.seriesly.ui.theme.SerieslyTypography
@@ -41,7 +42,8 @@ fun FeaturedCarousel(
     items: List<MediaItem>,
     onStatusSelected: (MediaItem, WatchStatus) -> Unit,
     onItemClick: (MediaItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cachedPlatformsMap: Map<String, List<PlatformEntry>> = emptyMap()
 ) {
     if (items.isEmpty()) return
 
@@ -112,7 +114,9 @@ fun FeaturedCarousel(
                                     title = item.title,
                                     year = item.year,
                                     type = item.type,
-                                    modifier = Modifier.fillMaxWidth().height(102.dp)
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(102.dp)
                                 )
                             }
 
@@ -155,6 +159,15 @@ fun FeaturedCarousel(
 
                                 Spacer(modifier = Modifier.height(2.dp))
 
+                                val activePlatforms = item.platforms.ifEmpty {
+                                    cachedPlatformsMap[item.dedupKey] ?: emptyList()
+                                }
+                                val displaySummary = if (activePlatforms.isNotEmpty()) {
+                                    activePlatforms.joinToString(", ") { it.name }
+                                } else {
+                                    "Sin datos"
+                                }
+
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
                                         text = "Plataformas: ",
@@ -162,9 +175,11 @@ fun FeaturedCarousel(
                                         color = colorScheme.primary
                                     )
                                     Text(
-                                        text = item.platformsSummary,
+                                        text = displaySummary,
                                         style = SerieslyTypography.bodySmall.copy(fontSize = 10.5.sp),
-                                        color = if (item.platforms.isNotEmpty()) colorScheme.onSurface else colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                                        color = if (activePlatforms.isNotEmpty()) colorScheme.onSurface else colorScheme.onSurfaceVariant.copy(
+                                            alpha = 0.75f
+                                        ),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )

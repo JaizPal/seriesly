@@ -241,7 +241,7 @@ fun FilterBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Filtros combinables",
+                    text = "Filtrar contenido",
                     style = SerieslyTypography.titleLarge,
                     color = colorScheme.onSurface
                 )

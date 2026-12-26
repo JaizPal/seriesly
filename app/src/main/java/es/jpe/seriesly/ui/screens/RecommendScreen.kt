@@ -34,7 +34,7 @@ import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import es.jpe.seriesly.ui.components.LoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -68,7 +68,6 @@ import es.jpe.seriesly.domain.model.WatchStatus
 import es.jpe.seriesly.ui.components.BlurredPosterCard
 import es.jpe.seriesly.ui.components.MediaItemCard
 import es.jpe.seriesly.ui.components.PosterImage
-import es.jpe.seriesly.ui.components.ScrollProgressTopBar
 import es.jpe.seriesly.ui.components.SingleClearTextField
 import es.jpe.seriesly.ui.theme.SerieslyThemeDefaults
 import es.jpe.seriesly.ui.theme.SerieslyTypography
@@ -87,6 +86,7 @@ fun RecommendScreen(
     val isLoading by viewModel.recommendIsLoading.collectAsState()
     val isLoadingMore by viewModel.isRecommendLoadingMore.collectAsState()
     val myMediaItems by viewModel.mediaItems.collectAsState()
+    val platformsCache by viewModel.platformsCache.collectAsState()
 
     val trendingWeekly by viewModel.trendingWeekly.collectAsState()
     val topRatedTmdb by viewModel.topRatedTmdb.collectAsState()
@@ -107,12 +107,12 @@ fun RecommendScreen(
     val colorScheme = MaterialTheme.colorScheme
 
     val moodPrompts = listOf(
-        "🇪🇸 Series españolas" to "Series españolas con buena nota",
-        "🧠 Mente volada" to "Una serie oscura sobre realidades paralelas y giros imprevistos",
-        "🛋️ Maratonear" to "Una miniserie corta y adictiva para maratonear en un día",
-        "🍿 Palomitera < 90m" to "Una película muy entretenida de menos de hora y media",
-        "🌧️ Noche sombría" to "Una película o serie de intriga sombría y tensión",
-        "🤖 Futuro e IA" to "Película sobre futuro cercano e inteligencia artificial"
+        "Series españolas" to "Series españolas galardonadas",
+        "Intriga y giros inesperados" to "Una serie de misterio con giros imprevistos",
+        "Miniseries breves" to "Una miniserie corta de alta calidad",
+        "Películas (< 90 min)" to "Una película entretenida de menos de 90 minutos",
+        "Suspenso y cine negro" to "Una película o serie de suspenso y cine negro",
+        "Ciencia ficción y tecnología" to "Película sobre futuro cercano e inteligencia artificial"
     )
 
     val platformsList = listOf("Netflix", "Prime Video", "HBO Max", "Disney+", "Movistar Plus+", "Apple TV+", "Filmin", "SkyShowtime", "RTVE Play")
@@ -148,7 +148,7 @@ fun RecommendScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Recomiéndame",
+                                text = "Recomendaciones",
                                 style = SerieslyTypography.headlineMedium,
                                 color = colorScheme.onSurface
                             )
@@ -157,7 +157,7 @@ fun RecommendScreen(
                         Spacer(modifier = Modifier.height(4.dp))
 
                         Text(
-                            text = "Asistente inteligente y sugerencias destacadas por categorías y plataformas",
+                            text = "Sugerencias personalizadas y catálogo destacado por categorías y plataformas",
                             style = SerieslyTypography.bodyMedium,
                             color = colorScheme.onSurfaceVariant
                         )
@@ -170,7 +170,7 @@ fun RecommendScreen(
                                 onClick = { selectedTab = 0 },
                                 shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
                             ) {
-                                Text("🪄 Asistente Natural")
+                                Text("Búsqueda por preferencias")
                             }
                             SegmentedButton(
                                 selected = selectedTab == 1,
@@ -180,7 +180,7 @@ fun RecommendScreen(
                                 },
                                 shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
                             ) {
-                                Text("🔥 Sugerencias TMDB")
+                                Text("Títulos destacados")
                             }
                         }
                     }
@@ -197,7 +197,7 @@ fun RecommendScreen(
                             SingleClearTextField(
                                 value = prompt,
                                 onValueChange = { viewModel.recommendPrompt.value = it },
-                                placeholder = "Ej. Series españolas o películas estilo Dark...",
+                                placeholder = "Ej.: Series españolas de intriga, miniseries dramáticas...",
                                 onSearch = {
                                     keyboardController?.hide()
                                     focusManager.clearFocus()
@@ -217,13 +217,13 @@ fun RecommendScreen(
                             ) {
                                 Icon(imageVector = Icons.Default.AutoAwesome, contentDescription = null)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("Analizar intenciones y recomendar")
+                                Text("Obtener recomendaciones")
                             }
 
                             Spacer(modifier = Modifier.height(14.dp))
 
                             Text(
-                                text = "Búsquedas rápidas e intenciones:",
+                                text = "Sugerencias por temática:",
                                 style = SerieslyTypography.labelLarge,
                                 color = colorScheme.primary
                             )
@@ -270,10 +270,10 @@ fun RecommendScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    CircularProgressIndicator(color = colorScheme.primary)
+                                    LoadingIndicator(color = colorScheme.primary)
                                     Spacer(modifier = Modifier.height(12.dp))
                                     Text(
-                                        text = "Analizando intención y buscando coincidencias...",
+                                        text = "Buscando recomendaciones...",
                                         style = SerieslyTypography.bodyMedium,
                                         color = colorScheme.onSurfaceVariant
                                     )
@@ -292,7 +292,7 @@ fun RecommendScreen(
                             ) {
                                 if (chips.isNotEmpty()) {
                                     Text(
-                                        text = "Criterios identificados:",
+                                        text = "Criterios de búsqueda:",
                                         style = SerieslyTypography.titleSmall,
                                         color = colorScheme.primary
                                     )
@@ -320,7 +320,7 @@ fun RecommendScreen(
                                 }
 
                                 Text(
-                                    text = "Resultados verificados (${res.matches.size} obras sugeridas).",
+                                    text = "Títulos recomendados (${res.matches.size}):",
                                     style = SerieslyTypography.bodySmall,
                                     color = colorScheme.onSurfaceVariant
                                 )
@@ -399,6 +399,8 @@ fun RecommendScreen(
                                         MediaItemCard(
                                             item = displayItem,
                                             inListStatus = existingInMyList?.status,
+                                            cachedPlatforms = platformsCache[displayItem.dedupKey]
+                                                ?: emptyList(),
                                             onStatusSelected = { chosenStatus ->
                                                 if (existingInMyList != null) {
                                                     viewModel.updateStatus(existingInMyList, chosenStatus)
@@ -425,8 +427,8 @@ fun RecommendScreen(
                                 ) {
                                     if (isLoadingMore) {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(20.dp),
+                                            LoadingIndicator(
+                                                size = 20.dp,
                                                 color = colorScheme.primary
                                             )
                                             Spacer(modifier = Modifier.width(10.dp))
@@ -566,7 +568,7 @@ fun RecommendScreen(
                                     .padding(40.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                CircularProgressIndicator(color = colorScheme.primary)
+                                LoadingIndicator(color = colorScheme.primary)
                             }
                         }
                     } else if (trendingWeekly.isEmpty() && spanishFeatured.isEmpty() && streamingSpain.isEmpty() && topRatedTmdb.isEmpty()) {
@@ -653,11 +655,6 @@ fun RecommendScreen(
                     }
                 }
             }
-
-            ScrollProgressTopBar(
-                lazyListState = lazyListState,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
         }
     }
 }

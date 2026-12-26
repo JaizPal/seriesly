@@ -14,8 +14,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import es.jpe.seriesly.ui.components.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -31,7 +31,6 @@ import es.jpe.seriesly.domain.model.MediaItem
 import es.jpe.seriesly.domain.model.WatchStatus
 import es.jpe.seriesly.ui.components.FilterBarRow
 import es.jpe.seriesly.ui.components.MediaItemCard
-import es.jpe.seriesly.ui.components.ScrollProgressTopBar
 import es.jpe.seriesly.ui.components.SingleClearTextField
 import es.jpe.seriesly.ui.theme.SerieslyTypography
 import es.jpe.seriesly.ui.viewmodel.MainViewModel
@@ -48,6 +47,7 @@ fun DiscoverScreen(
     val isLoading by viewModel.discoverIsLoading.collectAsState()
     val errorMsg by viewModel.discoverError.collectAsState()
     val myMediaItems by viewModel.mediaItems.collectAsState()
+    val platformsCache by viewModel.platformsCache.collectAsState()
 
     val lazyListState = rememberLazyListState()
     val colorScheme = MaterialTheme.colorScheme
@@ -77,13 +77,13 @@ fun DiscoverScreen(
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            text = "Descubrir",
+                            text = "Catálogo Global",
                             style = SerieslyTypography.headlineMedium,
                             color = colorScheme.onSurface
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Busca películas y series online sin API keys",
+                            text = "Explora películas y series en el catálogo global",
                             style = SerieslyTypography.bodyMedium,
                             color = colorScheme.onSurfaceVariant
                         )
@@ -93,7 +93,7 @@ fun DiscoverScreen(
                         SingleClearTextField(
                             value = query,
                             onValueChange = { viewModel.onDiscoverQueryChange(it) },
-                            placeholder = "Buscar películas o series online...",
+                            placeholder = "Buscar por título...",
                             onSearch = { viewModel.performDiscoverSearch() }
                         )
                     }
@@ -122,10 +122,10 @@ fun DiscoverScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                CircularProgressIndicator(color = colorScheme.primary)
+                                LoadingIndicator(color = colorScheme.primary)
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
-                                    text = "Buscando en IMDb y TVMaze...",
+                                    text = "Cargando resultados...",
                                     style = SerieslyTypography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant
                                 )
@@ -155,7 +155,7 @@ fun DiscoverScreen(
                         }
                     }
                 } else if (query.trim().isEmpty()) {
-                    // PANTALLA INICIAL VACÍA (MANDATORIO SEGÚN LA ESPECIFICACIÓN)
+                    // PANTALLA INICIAL VACÍA
                     item {
                         Box(
                             modifier = Modifier
@@ -171,14 +171,14 @@ fun DiscoverScreen(
                                     modifier = Modifier.padding(bottom = 12.dp)
                                 )
                                 Text(
-                                    text = "Explora el catálogo global",
+                                    text = "Búsqueda de títulos",
                                     style = SerieslyTypography.titleLarge,
                                     color = colorScheme.onSurface,
                                     textAlign = TextAlign.Center
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "Escribe el título de cualquier película o serie arriba para buscar carátulas, detalles y añadirla a tu lista.",
+                                    text = "Introduce el título de una película o serie para consultar su ficha técnica y añadirla a tu lista.",
                                     style = SerieslyTypography.bodyMedium,
                                     color = colorScheme.onSurfaceVariant,
                                     textAlign = TextAlign.Center
@@ -195,7 +195,7 @@ fun DiscoverScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Sin coincidencias con los filtros aplicados.",
+                                text = "No se han encontrado resultados con los filtros aplicados.",
                                 style = SerieslyTypography.bodyLarge,
                                 color = colorScheme.onSurfaceVariant
                             )
@@ -231,11 +231,6 @@ fun DiscoverScreen(
                     }
                 }
             }
-
-            ScrollProgressTopBar(
-                lazyListState = lazyListState,
-                modifier = Modifier.align(Alignment.TopCenter)
-            )
         }
     }
 }

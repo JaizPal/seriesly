@@ -23,6 +23,7 @@ object CinemetaJustWatchEngine {
 
     private val cinemetaClient = CinemetaClient()
     private val justWatchClient = JustWatchClient()
+    private val platformResolver = es.jpe.seriesly.data.remote.PlatformResolver()
     var defaultAiProvider: AiRecommendationProvider = GeminiAiClient()
 
     private val SPANISH_HIT_TITLES = listOf(
@@ -247,8 +248,13 @@ object CinemetaJustWatchEngine {
                             }
                         }
 
-                        // Consultar ofertas en JustWatch por código IMDb exacto
-                        val offers = justWatchClient.getOffersForImdbId(verifiedMeta.name, verifiedMeta.imdbId)
+                        // Consultar ofertas mediante PlatformResolver (TMDB + FilmAffinity + JustWatch)
+                        val offers = platformResolver.resolvePlatforms(
+                            title = verifiedMeta.name,
+                            year = cand.year ?: verifiedMeta.year,
+                            imdbId = verifiedMeta.imdbId,
+                            type = cand.type ?: verifiedMeta.type
+                        )
 
                         // Exclusión de plataformas
                         if (constraints.excludedPlatforms.isNotEmpty()) {
@@ -424,7 +430,18 @@ object CinemetaJustWatchEngine {
 
                 val existingUserItem = userList.firstOrNull { it.imdbId == meta.imdbId || it.titleKey == normalizeText(meta.name) }
                 val titleShow = jwItem.titleEs.ifBlank { meta.name }
-                val offersCombined = jwItem.offers.ifEmpty { existingUserItem?.platforms ?: emptyList() }
+                val offersCombined = if (jwItem.offers.isNotEmpty()) {
+                    jwItem.offers
+                } else if (!existingUserItem?.platforms.isNullOrEmpty()) {
+                    existingUserItem.platforms
+                } else {
+                    platformResolver.resolvePlatforms(
+                        title = meta.name,
+                        year = jwItem.year ?: meta.year,
+                        imdbId = meta.imdbId,
+                        type = meta.type
+                    )
+                }
 
                 val mediaItem = existingUserItem ?: MediaItem(
                     id = 0L,

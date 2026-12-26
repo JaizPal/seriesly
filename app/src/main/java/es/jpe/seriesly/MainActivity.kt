@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -40,6 +41,7 @@ import es.jpe.seriesly.domain.model.AppearanceMode
 import es.jpe.seriesly.domain.model.ThemePaletteId
 import es.jpe.seriesly.ui.components.AuroraBackground
 import es.jpe.seriesly.ui.components.ExpressiveToolbar
+import es.jpe.seriesly.ui.components.SplashScreen
 import es.jpe.seriesly.ui.screens.DiscoverScreen
 import es.jpe.seriesly.ui.screens.MediaDetailSheet
 import es.jpe.seriesly.ui.screens.MyListScreen
@@ -52,9 +54,9 @@ enum class NavTab(
     val title: String,
     val icon: ImageVector
 ) {
-    MY_LIST("Mi lista", Icons.Default.Bookmark),
-    DISCOVER("Descubrir", Icons.Default.Search),
-    RECOMMEND("Recomiéndame", Icons.Default.AutoAwesome)
+    MY_LIST("Mi Lista", Icons.Default.Bookmark),
+    DISCOVER("Catálogo", Icons.Default.Search),
+    RECOMMEND("Recomendaciones", Icons.Default.AutoAwesome)
 }
 
 class MainActivity : ComponentActivity() {
@@ -85,110 +87,129 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SerieslyMainApp(viewModel: MainViewModel) {
-    var selectedTabItem by remember { mutableIntStateOf(0) }
-    var showSettingsSheet by remember { mutableStateOf(false) }
-    val detailItem by viewModel.detailItem.collectAsState()
+    var isSplashVisible by remember { mutableStateOf(true) }
 
-    val tabs = NavTab.entries
-    val colorScheme = MaterialTheme.colorScheme
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(1400)
+        isSplashVisible = false
+    }
 
-    AuroraBackground {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent
-        ) { innerPadding ->
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                // Contenido principal de la pantalla
-                AnimatedContent(
-                    targetState = selectedTabItem,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "tabTransition"
-                ) { targetTab ->
-                    when (tabs[targetTab]) {
-                        NavTab.MY_LIST -> MyListScreen(
-                            viewModel = viewModel,
-                            onItemClick = { item -> viewModel.detailItem.value = item }
+    AnimatedContent(
+        targetState = isSplashVisible,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "splashTransition"
+    ) { splash ->
+        if (splash) {
+            SplashScreen()
+        } else {
+            var selectedTabItem by remember { mutableIntStateOf(0) }
+            var showSettingsSheet by remember { mutableStateOf(false) }
+            val detailItem by viewModel.detailItem.collectAsState()
+
+            val tabs = NavTab.entries
+            val colorScheme = MaterialTheme.colorScheme
+
+            AuroraBackground {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = Color.Transparent
+                ) { innerPadding ->
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        // Contenido principal de la pantalla
+                        AnimatedContent(
+                            targetState = selectedTabItem,
+                            transitionSpec = { fadeIn() togetherWith fadeOut() },
+                            label = "tabTransition"
+                        ) { targetTab ->
+                            when (tabs[targetTab]) {
+                                NavTab.MY_LIST -> MyListScreen(
+                                    viewModel = viewModel,
+                                    onItemClick = { item -> viewModel.detailItem.value = item }
+                                )
+
+                                NavTab.DISCOVER -> DiscoverScreen(
+                                    viewModel = viewModel,
+                                    onItemClick = { item -> viewModel.detailItem.value = item }
+                                )
+
+                                NavTab.RECOMMEND -> RecommendScreen(
+                                    viewModel = viewModel,
+                                    onItemClick = { item -> viewModel.detailItem.value = item }
+                                )
+                            }
+                        }
+
+                        // Botón de Ajustes en la esquina superior derecha del encabezado de la app
+                        IconButton(
+                            onClick = { showSettingsSheet = true },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(end = 12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Settings,
+                                contentDescription = "Ajustes",
+                                tint = colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+
+                        // Material 3 Expressive Toolbar flotante en la parte inferior con botón + flotante independiente
+                        ExpressiveToolbar(
+                            tabs = tabs,
+                            selectedTabIndex = selectedTabItem,
+                            onTabSelected = { selectedTabItem = it },
+                            onAddClick = if (selectedTabItem == 0) {
+                                { viewModel.showAddMediaDialog.value = true }
+                            } else null,
+                            modifier = Modifier.align(Alignment.BottomCenter)
                         )
-                        NavTab.DISCOVER -> DiscoverScreen(
-                            viewModel = viewModel,
-                            onItemClick = { item -> viewModel.detailItem.value = item }
-                        )
-                        NavTab.RECOMMEND -> RecommendScreen(
-                            viewModel = viewModel,
-                            onItemClick = { item -> viewModel.detailItem.value = item }
+                    }
+
+                    // Hoja modal de Ajustes
+                    if (showSettingsSheet) {
+                        ModalBottomSheet(
+                            onDismissRequest = { showSettingsSheet = false },
+                            containerColor = colorScheme.surface
+                        ) {
+                            SettingsScreen(
+                                viewModel = viewModel,
+                                onDismiss = { showSettingsSheet = false }
+                            )
+                        }
+                    }
+
+                    val isRefreshingPlatforms by viewModel.isRefreshingPlatforms.collectAsState()
+
+                    // Ficha de detalle modal
+                    detailItem?.let { item ->
+                        MediaDetailSheet(
+                            item = item,
+                            onStatusChange = { newStatus ->
+                                if (item.id == 0L) {
+                                    viewModel.addMediaItem(item.copy(status = newStatus))
+                                } else {
+                                    viewModel.updateStatus(item, newStatus)
+                                }
+                            },
+                            onUpdateItem = { updated ->
+                                if (item.id == 0L) {
+                                    viewModel.addMediaItem(updated)
+                                } else {
+                                    viewModel.updateMediaItem(updated)
+                                }
+                            },
+                            onDeleteItem = { id -> viewModel.deleteMediaItem(id) },
+                            onDismiss = { viewModel.detailItem.value = null },
+                            onRefreshPlatforms = { viewModel.refreshPlatformsForMediaItem(item) },
+                            isRefreshingPlatforms = isRefreshingPlatforms
                         )
                     }
                 }
-
-                // Botón de Ajustes en la esquina superior derecha del encabezado de la app
-                IconButton(
-                    onClick = { showSettingsSheet = true },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 12.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Settings,
-                        contentDescription = "Ajustes",
-                        tint = colorScheme.onSurface,
-                        modifier = Modifier.size(24.dp)
-                    )
-                }
-
-                // Material 3 Expressive Toolbar flotante en la parte inferior con botón + flotante independiente
-                ExpressiveToolbar(
-                    tabs = tabs,
-                    selectedTabIndex = selectedTabItem,
-                    onTabSelected = { selectedTabItem = it },
-                    onAddClick = if (selectedTabItem == 0) {
-                        { viewModel.showAddMediaDialog.value = true }
-                    } else null,
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                )
-            }
-
-            // Hoja modal de Ajustes
-            if (showSettingsSheet) {
-                ModalBottomSheet(
-                    onDismissRequest = { showSettingsSheet = false },
-                    containerColor = colorScheme.surface
-                ) {
-                    SettingsScreen(
-                        viewModel = viewModel,
-                        onDismiss = { showSettingsSheet = false }
-                    )
-                }
-            }
-
-            val isRefreshingPlatforms by viewModel.isRefreshingPlatforms.collectAsState()
-
-            // Ficha de detalle modal
-            detailItem?.let { item ->
-                MediaDetailSheet(
-                    item = item,
-                    onStatusChange = { newStatus ->
-                        if (item.id == 0L) {
-                            viewModel.addMediaItem(item.copy(status = newStatus))
-                        } else {
-                            viewModel.updateStatus(item, newStatus)
-                        }
-                    },
-                    onUpdateItem = { updated ->
-                        if (item.id == 0L) {
-                            viewModel.addMediaItem(updated)
-                        } else {
-                            viewModel.updateMediaItem(updated)
-                        }
-                    },
-                    onDeleteItem = { id -> viewModel.deleteMediaItem(id) },
-                    onDismiss = { viewModel.detailItem.value = null },
-                    onRefreshPlatforms = { viewModel.refreshPlatformsForMediaItem(item) },
-                    isRefreshingPlatforms = isRefreshingPlatforms
-                )
             }
         }
     }
